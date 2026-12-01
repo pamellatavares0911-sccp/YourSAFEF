@@ -3,9 +3,10 @@ import streamlit as st
 import pandas as pd
 from html import escape
 import streamlit.components.v1 as components
+from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.5.0
+# YOURSAFEF - VERSÃO 0.5.1
 # =====================================
 
 st.set_page_config(
@@ -344,7 +345,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.5.0")
+    st.caption("Versão 0.5.1")
 
 
 # =====================================
@@ -517,6 +518,102 @@ elif pagina == "Ocorrências":
             """, unsafe_allow_html=True)
 
     st.markdown("---")
+
+    # =================================
+    # CADASTRAR NOVO ALERTA
+    # =================================
+
+    st.markdown("### ＋ Registrar novo alerta")
+
+    st.caption(
+        "Cadastre uma ocorrência demonstrativa para acompanhar "
+        "no painel de segurança."
+    )
+
+    with st.form("form_novo_alerta"):
+
+        coluna1, coluna2 = st.columns(2)
+
+        with coluna1:
+
+            novo_setor = st.selectbox(
+                "Setor da ocorrência",
+                ["Setor A", "Setor B", "Setor C", "Setor D"]
+            )
+
+            novo_epi = st.selectbox(
+                "Equipamento ausente",
+                ["Capacete", "Colete refletivo", "Capacete e colete"]
+            )
+
+        with coluna2:
+
+            nova_gravidade = st.selectbox(
+                "Nível de gravidade",
+                ["Média", "Alta", "Crítica"]
+            )
+
+            observacao = st.text_input(
+                "Observação (opcional)",
+                placeholder="Ex.: Trabalhador sem capacete"
+            )
+
+        cadastrar = st.form_submit_button(
+            "＋ Cadastrar alerta",
+            use_container_width=True
+        )
+
+        if cadastrar:
+
+            novo_id = (
+                int(st.session_state.alertas["ID"].max()) + 1
+                if not st.session_state.alertas.empty
+                else 1
+            )
+
+            novo_horario = datetime.now().strftime("%H:%M:%S")
+
+            if novo_epi == "Capacete e colete":
+                epi_registrado = "Capacete e colete"
+            else:
+                epi_registrado = novo_epi
+
+            novo_registro = pd.DataFrame([[
+                novo_id,
+                novo_horario,
+                novo_setor,
+                epi_registrado,
+                nova_gravidade,
+                "Pendente"
+            ]], columns=[
+                "ID", "Horário", "Setor", "EPI ausente",
+                "Gravidade", "Status"
+            ])
+
+            st.session_state.alertas = pd.concat(
+                [st.session_state.alertas, novo_registro],
+                ignore_index=True
+            )
+
+            st.session_state["ultimo_alerta_cadastrado"] = novo_id
+            st.session_state["observacao_ultimo_alerta"] = observacao
+
+            st.rerun()
+
+    if "ultimo_alerta_cadastrado" in st.session_state:
+
+        st.success(
+            f"Alerta #{st.session_state['ultimo_alerta_cadastrado']} "
+            "cadastrado com sucesso!"
+        )
+
+        if st.session_state.get("observacao_ultimo_alerta"):
+            st.caption(
+                "Observação: "
+                + st.session_state["observacao_ultimo_alerta"]
+            )
+
+    st.markdown("---")
     st.markdown("### Filtros de alertas")
 
     f1, f2, f3 = st.columns(3)
@@ -536,7 +633,7 @@ elif pagina == "Ocorrências":
     with f3:
         filtro_epi = st.selectbox(
             "Equipamento",
-            ["Todos", "Capacete", "Colete refletivo"]
+            ["Todos", "Capacete", "Colete refletivo", "Capacete e colete"]
         )
 
     dados_filtrados = st.session_state.alertas.copy()
@@ -674,7 +771,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.5.0")
+    st.markdown("**Versão:** 0.5.1")
 
 
 # =====================================
@@ -689,6 +786,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.5.0
+    • Versão 0.5.1
 </div>
 """, unsafe_allow_html=True)
