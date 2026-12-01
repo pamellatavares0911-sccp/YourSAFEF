@@ -189,25 +189,28 @@ hr {
 
 
 # =====================================
-# FUNÇÃO DE GRÁFICO HORIZONTAL ESTÁTICO
+# GRÁFICO HORIZONTAL ESTÁTICO
 # =====================================
 
 def mostrar_grafico_horizontal(dados, cores=None):
 
-    if dados.empty:
-        st.info("Não existem dados para exibir.")
-        return
+    dados = pd.Series(dados)
+    dados = pd.to_numeric(dados, errors="coerce").fillna(0)
 
-    maior_valor = max(dados.values()) if max(dados.values()) > 0 else 1
+    maior_valor = float(dados.max())
+
+    if maior_valor <= 0:
+        maior_valor = 1
 
     if cores is None:
         cores = ["#38bdf8"] * len(dados)
 
     linhas = []
 
-    for (rotulo, valor), cor in zip(dados.items(), cores):
+    for indice, (rotulo, valor) in enumerate(dados.items()):
 
-        percentual = (valor / maior_valor) * 100
+        cor = cores[indice % len(cores)]
+        percentual = (float(valor) / maior_valor) * 100
 
         linhas.append(f"""
         <div style="margin-bottom:17px;">
@@ -219,7 +222,7 @@ def mostrar_grafico_horizontal(dados, cores=None):
                 font-size:12px;
                 color:#cbd8e8;">
                 <span>{escape(str(rotulo))}</span>
-                <strong style="color:#f1f6ff;">{valor}</strong>
+                <strong style="color:#f1f6ff;">{int(valor)}</strong>
             </div>
 
             <div style="
@@ -299,7 +302,7 @@ st.session_state.alertas["Observação"] = (
 
 
 # =====================================
-# FUNÇÃO DA TABELA DE HISTÓRICO
+# TABELA DE HISTÓRICO
 # =====================================
 
 def mostrar_tabela(dados):
@@ -371,7 +374,7 @@ def mostrar_tabela(dados):
 
 
 # =====================================
-# FUNÇÃO DA TABELA DE ALERTAS
+# TABELA DE ALERTAS
 # =====================================
 
 def mostrar_alertas(dados):
@@ -487,7 +490,7 @@ with st.sidebar:
 
 
 # =====================================
-# CABEÇALHO PERSONALIZADO
+# CABEÇALHO
 # =====================================
 
 st.markdown("""
@@ -554,8 +557,6 @@ if pagina == "Visão geral":
             """, unsafe_allow_html=True)
 
     st.markdown("")
-
-    # GRÁFICO HORIZONTAL DE GRAVIDADE
 
     st.markdown("### Distribuição de alertas por gravidade")
 
