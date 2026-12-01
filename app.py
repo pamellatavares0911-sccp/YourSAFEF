@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.5.2
+# YOURSAFEF - VERSÃO 0.6.0
 # =====================================
 
 st.set_page_config(
@@ -29,7 +29,6 @@ st.markdown("""
     font-family: Inter, sans-serif;
 }
 
-/* Remove a faixa branca superior do Streamlit */
 header[data-testid="stHeader"] {
     background: #080f1c;
 }
@@ -60,7 +59,6 @@ h1, h2, h3 {
     color: #f1f6ff !important;
 }
 
-/* Cabeçalho personalizado */
 .brand-header {
     display: flex;
     align-items: center;
@@ -221,12 +219,10 @@ if "alertas" not in st.session_state:
         "Gravidade", "Status", "Observação"
     ])
 
-# Atualiza a estrutura de sessões antigas da versão 0.5.1
 elif "Observação" not in st.session_state.alertas.columns:
 
     st.session_state.alertas["Observação"] = ""
 
-# Garante que todos os registros tenham uma observação
 st.session_state.alertas["Observação"] = (
     st.session_state.alertas["Observação"].fillna("")
 )
@@ -417,7 +413,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.5.2")
+    st.caption("Versão 0.6.0")
 
 
 # =====================================
@@ -445,34 +441,98 @@ st.markdown(
 
 
 # =====================================
-# VISÃO GERAL
+# VISÃO GERAL - INDICADORES DINÂMICOS
 # =====================================
 
 if pagina == "Visão geral":
+
+    alertas = st.session_state.alertas
+
+    total_alertas = len(alertas)
+
+    total_pendentes = len(
+        alertas[alertas["Status"] == "Pendente"]
+    )
+
+    total_resolvidos = len(
+        alertas[alertas["Status"] == "Resolvido"]
+    )
+
+    total_criticos = len(
+        alertas[
+            (alertas["Gravidade"] == "Crítica") &
+            (alertas["Status"] == "Pendente")
+        ]
+    )
 
     st.markdown("### Indicadores operacionais")
 
     colunas = st.columns(4)
 
     indicadores = [
-        ("TRABALHADORES MONITORADOS", "08", "Dados demonstrativos"),
-        ("EPIs IDENTIFICADOS", "92%", "Taxa demonstrativa"),
-        ("OCORRÊNCIAS", "03", "Registros ilustrativos"),
-        ("STATUS DO SISTEMA", "ATIVO", "Painel demonstrativo")
+        (
+            "TOTAL DE ALERTAS",
+            total_alertas,
+            "Registros cadastrados",
+            "#7dd3fc"
+        ),
+        (
+            "PENDENTES",
+            total_pendentes,
+            "Aguardando resolução",
+            "#fda4af"
+        ),
+        (
+            "RESOLVIDOS",
+            total_resolvidos,
+            "Ocorrências finalizadas",
+            "#6ee7b7"
+        ),
+        (
+            "CRÍTICOS",
+            total_criticos,
+            "Alertas críticos pendentes",
+            "#fdba74"
+        )
     ]
 
-    for coluna, (titulo, valor, nota) in zip(colunas, indicadores):
+    for coluna, (titulo, valor, nota, cor) in zip(
+        colunas, indicadores
+    ):
 
         with coluna:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{titulo}</div>
-                <div class="metric-value">{valor}</div>
+                <div class="metric-value" style="color:{cor};">
+                    {valor}
+                </div>
                 <div class="metric-note">{nota}</div>
             </div>
             """, unsafe_allow_html=True)
 
     st.markdown("")
+
+    # =================================
+    # GRÁFICO DE GRAVIDADE
+    # =================================
+
+    st.markdown("### Distribuição de alertas por gravidade")
+
+    ordem_gravidade = ["Crítica", "Alta", "Média"]
+
+    distribuicao = (
+        alertas["Gravidade"]
+        .value_counts()
+        .reindex(ordem_gravidade, fill_value=0)
+    )
+
+    if total_alertas > 0:
+        st.bar_chart(distribuicao)
+    else:
+        st.info("Ainda não existem alertas cadastrados.")
+
+    st.markdown("---")
 
     esquerda, direita = st.columns([1.6, 1])
 
@@ -586,8 +646,10 @@ elif pagina == "Ocorrências":
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{titulo}</div>
-                <div class="metric-value" style="color:{cor};">{valor}</div>
-                <div class="metric-note">Dados demonstrativos</div>
+                <div class="metric-value" style="color:{cor};">
+                    {valor}
+                </div>
+                <div class="metric-note">Dados da sessão</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -833,7 +895,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.5.2")
+    st.markdown("**Versão:** 0.6.0")
 
 
 # =====================================
@@ -848,6 +910,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.5.2
+    • Versão 0.6.0
 </div>
 """, unsafe_allow_html=True)
