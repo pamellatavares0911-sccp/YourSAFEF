@@ -295,11 +295,27 @@ if pagina == "Visão geral":
     st.markdown("---")
     st.markdown("### Histórico recente de ocorrências")
 
-    st.dataframe(
-        ocorrencias.head(4),
-        use_container_width=True,
-        hide_index=True
-    )
+   
+     st.markdown("""
+<style>
+[data-testid="stDataFrame"] {
+    background-color: #101e30 !important;
+    border: 1px solid #263e59 !important;
+    border-radius: 12px;
+    overflow: hidden;
+}
+[data-testid="stDataFrame"] * {
+    color: #e5efff !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.dataframe(
+    ocorrencias.head(4),
+    use_container_width=True,
+    hide_index=True,
+    height=220
+)
 
     st.caption("Os indicadores e registros desta versão são exclusivamente demonstrativos.")
 
