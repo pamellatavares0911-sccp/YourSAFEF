@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.5.1
+# YOURSAFEF - VERSÃO 0.5.2
 # =====================================
 
 st.set_page_config(
@@ -29,6 +29,19 @@ st.markdown("""
     font-family: Inter, sans-serif;
 }
 
+/* Remove a faixa branca superior do Streamlit */
+header[data-testid="stHeader"] {
+    background: #080f1c;
+}
+
+[data-testid="stToolbar"] {
+    right: 1rem;
+}
+
+#MainMenu, footer {
+    visibility: hidden;
+}
+
 [data-testid="stSidebar"] {
     background: #0d1929;
     border-right: 1px solid #263e59;
@@ -39,12 +52,51 @@ st.markdown("""
 }
 
 .block-container {
-    padding-top: 2rem;
+    padding-top: 1rem;
     padding-bottom: 2rem;
 }
 
 h1, h2, h3 {
     color: #f1f6ff !important;
+}
+
+/* Cabeçalho personalizado */
+.brand-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: linear-gradient(110deg, #10243a, #0d1929);
+    border: 1px solid #263e59;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 25px;
+}
+
+.brand-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    background: #123b58;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    color: #f1f6ff;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.brand-subtitle {
+    color: #7dd3fc;
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 600;
+    margin-top: 4px;
 }
 
 .metric-card {
@@ -122,7 +174,8 @@ h1, h2, h3 {
     color: #67d6ff !important;
 }
 
-.stButton button {
+.stButton button,
+.stFormSubmitButton button {
     background: #087eaa;
     color: white;
     border: none;
@@ -157,13 +210,26 @@ ocorrencias = pd.DataFrame([
 if "alertas" not in st.session_state:
 
     st.session_state.alertas = pd.DataFrame([
-        [1, "14:32:08", "Setor A", "Capacete", "Alta", "Pendente"],
-        [2, "14:28:41", "Setor B", "Colete refletivo", "Média", "Pendente"],
-        [3, "13:42:55", "Setor B", "Capacete", "Crítica", "Pendente"]
+        [1, "14:32:08", "Setor A", "Capacete", "Alta",
+         "Pendente", "Registro demonstrativo"],
+        [2, "14:28:41", "Setor B", "Colete refletivo", "Média",
+         "Pendente", "Registro demonstrativo"],
+        [3, "13:42:55", "Setor B", "Capacete", "Crítica",
+         "Pendente", "Registro demonstrativo"]
     ], columns=[
         "ID", "Horário", "Setor", "EPI ausente",
-        "Gravidade", "Status"
+        "Gravidade", "Status", "Observação"
     ])
+
+# Atualiza a estrutura de sessões antigas da versão 0.5.1
+elif "Observação" not in st.session_state.alertas.columns:
+
+    st.session_state.alertas["Observação"] = ""
+
+# Garante que todos os registros tenham uma observação
+st.session_state.alertas["Observação"] = (
+    st.session_state.alertas["Observação"].fillna("")
+)
 
 
 # =====================================
@@ -253,6 +319,10 @@ def mostrar_alertas(dados):
     for _, item in dados.iterrows():
 
         gravidade = item["Gravidade"]
+        observacao = escape(str(item.get("Observação", "")))
+
+        if not observacao.strip():
+            observacao = "—"
 
         if gravidade == "Crítica":
             cor = "#fda4af"
@@ -280,6 +350,7 @@ def mostrar_alertas(dados):
             f"<span style='background:{fundo};color:{cor};"
             f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
             f"{escape(str(gravidade))}</span></td>"
+            f"<td style='padding:15px;'>{observacao}</td>"
             f"<td style='padding:15px;'>"
             f"<span style='background:{status_fundo};color:{status_cor};"
             f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
@@ -297,7 +368,7 @@ def mostrar_alertas(dados):
 
     <table style="
         width:100%;
-        min-width:700px;
+        min-width:900px;
         border-collapse:collapse;
         color:#e5efff;
         font-family:Arial,sans-serif;
@@ -309,6 +380,7 @@ def mostrar_alertas(dados):
         <th style="padding:15px;text-align:left;">SETOR</th>
         <th style="padding:15px;text-align:left;">EPI AUSENTE</th>
         <th style="padding:15px;text-align:left;">GRAVIDADE</th>
+        <th style="padding:15px;text-align:left;">OBSERVAÇÃO</th>
         <th style="padding:15px;text-align:left;">STATUS</th>
     </tr>
     </thead>
@@ -319,7 +391,7 @@ def mostrar_alertas(dados):
     </div>
     """
 
-    altura = min(450, 75 + len(dados) * 55)
+    altura = min(550, 75 + len(dados) * 65)
     components.html(html, height=altura, scrolling=True)
 
 
@@ -345,21 +417,23 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.5.1")
+    st.caption("Versão 0.5.2")
 
 
 # =====================================
-# CABEÇALHO
+# CABEÇALHO PERSONALIZADO
 # =====================================
 
 st.markdown("""
-<p style="
-    color:#65c8ef;
-    font-size:12px;
-    font-weight:700;
-    letter-spacing:2px;">
-    INDUSTRIAL SAFETY INTELLIGENCE
-</p>
+<div class="brand-header">
+    <div class="brand-icon">🛡️</div>
+    <div>
+        <div class="brand-name">YourSAFEF</div>
+        <div class="brand-subtitle">
+            MONITORAMENTO INTELIGENTE DE EPIs
+        </div>
+    </div>
+</div>
 """, unsafe_allow_html=True)
 
 st.title("Painel de Segurança")
@@ -573,21 +647,17 @@ elif pagina == "Ocorrências":
 
             novo_horario = datetime.now().strftime("%H:%M:%S")
 
-            if novo_epi == "Capacete e colete":
-                epi_registrado = "Capacete e colete"
-            else:
-                epi_registrado = novo_epi
-
             novo_registro = pd.DataFrame([[
                 novo_id,
                 novo_horario,
                 novo_setor,
-                epi_registrado,
+                novo_epi,
                 nova_gravidade,
-                "Pendente"
+                "Pendente",
+                observacao.strip()
             ]], columns=[
                 "ID", "Horário", "Setor", "EPI ausente",
-                "Gravidade", "Status"
+                "Gravidade", "Status", "Observação"
             ])
 
             st.session_state.alertas = pd.concat(
@@ -596,8 +666,6 @@ elif pagina == "Ocorrências":
             )
 
             st.session_state["ultimo_alerta_cadastrado"] = novo_id
-            st.session_state["observacao_ultimo_alerta"] = observacao
-
             st.rerun()
 
     if "ultimo_alerta_cadastrado" in st.session_state:
@@ -606,12 +674,6 @@ elif pagina == "Ocorrências":
             f"Alerta #{st.session_state['ultimo_alerta_cadastrado']} "
             "cadastrado com sucesso!"
         )
-
-        if st.session_state.get("observacao_ultimo_alerta"):
-            st.caption(
-                "Observação: "
-                + st.session_state["observacao_ultimo_alerta"]
-            )
 
     st.markdown("---")
     st.markdown("### Filtros de alertas")
@@ -771,7 +833,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.5.1")
+    st.markdown("**Versão:** 0.5.2")
 
 
 # =====================================
@@ -786,6 +848,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.5.1
+    • Versão 0.5.2
 </div>
 """, unsafe_allow_html=True)
