@@ -2,9 +2,10 @@
 import streamlit as st
 import pandas as pd
 from html import escape
+import streamlit.components.v1 as components
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.4.4
+# YOURSAFEF - VERSÃO 0.4.5
 # =====================================
 
 st.set_page_config(
@@ -14,7 +15,7 @@ st.set_page_config(
 )
 
 # =====================================
-# ESTILO
+# ESTILO VISUAL
 # =====================================
 
 st.markdown("""
@@ -38,6 +39,7 @@ st.markdown("""
 
 .block-container {
     padding-top: 2rem;
+    padding-bottom: 2rem;
 }
 
 h1, h2, h3 {
@@ -87,8 +89,9 @@ h1, h2, h3 {
     color: #6ee7b7;
     border: 1px solid #1c7559;
     border-radius: 10px;
-    padding: 15px;
+    padding: 18px;
     font-weight: 700;
+    margin-bottom: 16px;
 }
 
 .status-alert {
@@ -96,13 +99,33 @@ h1, h2, h3 {
     color: #fda4af;
     border: 1px solid #8d3448;
     border-radius: 10px;
-    padding: 15px;
+    padding: 18px;
     font-weight: 700;
+    margin-bottom: 16px;
 }
 
 .muted {
     color: #91a8c3;
     font-size: 12px;
+}
+
+.info-card {
+    background: #101e30;
+    border: 1px solid #263e59;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 16px;
+}
+
+.info-card h3 {
+    color: #67d6ff !important;
+}
+
+.stButton button {
+    background: #087eaa;
+    color: white;
+    border: none;
+    border-radius: 8px;
 }
 
 hr {
@@ -126,7 +149,7 @@ ocorrencias = pd.DataFrame([
 
 
 # =====================================
-# TABELA DE OCORRÊNCIAS
+# FUNÇÃO DA TABELA
 # =====================================
 
 def mostrar_tabela(dados):
@@ -142,14 +165,14 @@ def mostrar_tabela(dados):
         if item["Status"] == "Alerta":
             status_html = (
                 '<span style="background:#401e29;'
-                'color:#fda4af;padding:6px 12px;'
+                'color:#fda4af;padding:7px 12px;'
                 'border-radius:20px;font-weight:700;">'
                 '● Alerta</span>'
             )
         else:
             status_html = (
                 '<span style="background:#103a30;'
-                'color:#6ee7b7;padding:6px 12px;'
+                'color:#6ee7b7;padding:7px 12px;'
                 'border-radius:20px;font-weight:700;">'
                 '● Seguro</span>'
             )
@@ -194,8 +217,6 @@ def mostrar_tabela(dados):
     </div>
     """
 
-    # Componente HTML nativo do Streamlit
-    import streamlit.components.v1 as components
     components.html(html, height=300, scrolling=True)
 
 
@@ -221,19 +242,22 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.4.4")
+    st.caption("Versão 0.4.5")
 
 
 # =====================================
 # CABEÇALHO
 # =====================================
 
-st.markdown(
-    '<p style="color:#65c8ef;font-size:12px;'
-    'font-weight:700;letter-spacing:2px;">'
-    'INDUSTRIAL SAFETY INTELLIGENCE</p>',
-    unsafe_allow_html=True
-)
+st.markdown("""
+<p style="
+    color:#65c8ef;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:2px;">
+    INDUSTRIAL SAFETY INTELLIGENCE
+</p>
+""", unsafe_allow_html=True)
 
 st.title("Painel de Segurança")
 
@@ -283,7 +307,9 @@ if pagina == "Visão geral":
         <div class="camera-screen">
             <div style="font-size:55px;">📹</div>
             <h3>ÁREA DE MONITORAMENTO</h3>
-            <p class="muted">Visualização reservada para a câmera industrial</p>
+            <p class="muted">
+                Visualização reservada para a câmera industrial
+            </p>
             <p style="color:#67d6ff;font-size:12px;">
                 ● AGUARDANDO CONEXÃO COM A CÂMERA
             </p>
@@ -304,8 +330,6 @@ if pagina == "Visão geral":
             </p>
         </div>
         """, unsafe_allow_html=True)
-
-        st.markdown("")
 
         st.markdown("""
         <div class="status-alert">
@@ -372,6 +396,7 @@ elif pagina == "Ocorrências":
 
     st.markdown("---")
     st.markdown("### Distribuição dos registros")
+
     st.bar_chart(ocorrencias["Status"].value_counts())
 
 
@@ -383,20 +408,16 @@ elif pagina == "Sobre o projeto":
 
     st.markdown("### Sobre o YourSAFEF")
 
+    # Conteúdo construído com componentes nativos do Streamlit
+    # para evitar que o HTML apareça como texto.
+
     st.markdown("""
-    <div style="
-        background:#101e30;
-        border:1px solid #263e59;
-        border-radius:14px;
-        padding:22px;">
-
-        <h2 style="color:#67d6ff !important;">🛡️ YourSAFEF</h2>
-
-        <p>
+    <div class="info-card">
+        <h3>🛡️ YourSAFEF</h3>
+        <p style="font-size:16px;color:#e5efff;">
             Sistema inteligente de monitoramento de
             Equipamentos de Proteção Individual.
         </p>
-
         <p style="color:#91a8c3;">
             O projeto utiliza visão computacional e inteligência artificial
             para auxiliar na identificação do uso de capacetes e coletes
@@ -410,25 +431,33 @@ elif pagina == "Sobre o projeto":
     a, b = st.columns(2)
 
     with a:
-        st.markdown("""
-        **🎯 Identificação de EPIs**
 
-        - Reconhecimento de capacetes.
-        - Reconhecimento de coletes refletivos.
-        - Identificação de possíveis ausências.
-        """)
+        st.markdown("""
+        <div class="info-card">
+            <h3>🎯 Identificação de EPIs</h3>
+            <p style="color:#dce8f7;">
+                • Reconhecimento de capacetes<br>
+                • Reconhecimento de coletes refletivos<br>
+                • Identificação de possíveis ausências
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
     with b:
-        st.markdown("""
-        **⚙️ Monitoramento e alertas**
 
-        - Exibição de informações no painel.
-        - Registro de ocorrências.
-        - Notificações de segurança.
-        """)
+        st.markdown("""
+        <div class="info-card">
+            <h3>⚙️ Monitoramento e alertas</h3>
+            <p style="color:#dce8f7;">
+                • Exibição de informações no painel<br>
+                • Registro de ocorrências<br>
+                • Notificações de segurança
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.4.4")
+    st.markdown("**Versão:** 0.4.5")
 
 
 # =====================================
@@ -443,6 +472,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.4.4
+    • Versão 0.4.5
 </div>
 """, unsafe_allow_html=True)
