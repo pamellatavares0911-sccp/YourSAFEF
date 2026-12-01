@@ -5,7 +5,7 @@ from html import escape
 import streamlit.components.v1 as components
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.4.5
+# YOURSAFEF - VERSÃO 0.5.0
 # =====================================
 
 st.set_page_config(
@@ -126,6 +126,7 @@ h1, h2, h3 {
     color: white;
     border: none;
     border-radius: 8px;
+    min-height: 40px;
 }
 
 hr {
@@ -149,7 +150,23 @@ ocorrencias = pd.DataFrame([
 
 
 # =====================================
-# FUNÇÃO DA TABELA
+# CENTRAL DE ALERTAS
+# =====================================
+
+if "alertas" not in st.session_state:
+
+    st.session_state.alertas = pd.DataFrame([
+        [1, "14:32:08", "Setor A", "Capacete", "Alta", "Pendente"],
+        [2, "14:28:41", "Setor B", "Colete refletivo", "Média", "Pendente"],
+        [3, "13:42:55", "Setor B", "Capacete", "Crítica", "Pendente"]
+    ], columns=[
+        "ID", "Horário", "Setor", "EPI ausente",
+        "Gravidade", "Status"
+    ])
+
+
+# =====================================
+# FUNÇÃO DA TABELA DE HISTÓRICO
 # =====================================
 
 def mostrar_tabela(dados):
@@ -221,6 +238,91 @@ def mostrar_tabela(dados):
 
 
 # =====================================
+# FUNÇÃO DA TABELA DE ALERTAS
+# =====================================
+
+def mostrar_alertas(dados):
+
+    if dados.empty:
+        st.info("Nenhum alerta encontrado com esses filtros.")
+        return
+
+    linhas = []
+
+    for _, item in dados.iterrows():
+
+        gravidade = item["Gravidade"]
+
+        if gravidade == "Crítica":
+            cor = "#fda4af"
+            fundo = "#401e29"
+        elif gravidade == "Alta":
+            cor = "#fdba74"
+            fundo = "#422b19"
+        else:
+            cor = "#fde68a"
+            fundo = "#403719"
+
+        if item["Status"] == "Pendente":
+            status_cor = "#fda4af"
+            status_fundo = "#401e29"
+        else:
+            status_cor = "#6ee7b7"
+            status_fundo = "#103a30"
+
+        linhas.append(
+            "<tr>"
+            f"<td style='padding:15px;'>{escape(str(item['Horário']))}</td>"
+            f"<td style='padding:15px;'>{escape(str(item['Setor']))}</td>"
+            f"<td style='padding:15px;'>{escape(str(item['EPI ausente']))}</td>"
+            f"<td style='padding:15px;'>"
+            f"<span style='background:{fundo};color:{cor};"
+            f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
+            f"{escape(str(gravidade))}</span></td>"
+            f"<td style='padding:15px;'>"
+            f"<span style='background:{status_fundo};color:{status_cor};"
+            f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
+            f"{escape(str(item['Status']))}</span></td>"
+            "</tr>"
+        )
+
+    html = """
+    <div style="
+        background:#101e30;
+        border:1px solid #263e59;
+        border-radius:14px;
+        overflow-x:auto;
+        width:100%;">
+
+    <table style="
+        width:100%;
+        min-width:700px;
+        border-collapse:collapse;
+        color:#e5efff;
+        font-family:Arial,sans-serif;
+        font-size:13px;">
+
+    <thead>
+    <tr style="background:#172b41;color:#7dd3fc;">
+        <th style="padding:15px;text-align:left;">HORÁRIO</th>
+        <th style="padding:15px;text-align:left;">SETOR</th>
+        <th style="padding:15px;text-align:left;">EPI AUSENTE</th>
+        <th style="padding:15px;text-align:left;">GRAVIDADE</th>
+        <th style="padding:15px;text-align:left;">STATUS</th>
+    </tr>
+    </thead>
+    <tbody>
+    """ + "".join(linhas) + """
+    </tbody>
+    </table>
+    </div>
+    """
+
+    altura = min(450, 75 + len(dados) * 55)
+    components.html(html, height=altura, scrolling=True)
+
+
+# =====================================
 # MENU LATERAL
 # =====================================
 
@@ -242,7 +344,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.4.5")
+    st.caption("Versão 0.5.0")
 
 
 # =====================================
@@ -375,26 +477,144 @@ elif pagina == "Monitoramento":
 
 
 # =====================================
-# OCORRÊNCIAS
+# OCORRÊNCIAS E CENTRAL DE ALERTAS
 # =====================================
 
 elif pagina == "Ocorrências":
 
-    st.markdown("### Registro de ocorrências")
+    st.markdown("### Central de alertas")
 
-    filtro = st.selectbox(
-        "Filtrar registros",
+    alertas = st.session_state.alertas
+
+    total = len(alertas)
+    pendentes = len(alertas[alertas["Status"] == "Pendente"])
+    resolvidos = len(alertas[alertas["Status"] == "Resolvido"])
+    criticos = len(
+        alertas[
+            (alertas["Gravidade"] == "Crítica") &
+            (alertas["Status"] == "Pendente")
+        ]
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    indicadores_alertas = [
+        (c1, "TOTAL DE ALERTAS", total, "#7dd3fc"),
+        (c2, "PENDENTES", pendentes, "#fda4af"),
+        (c3, "RESOLVIDOS", resolvidos, "#6ee7b7"),
+        (c4, "CRÍTICOS", criticos, "#fdba74")
+    ]
+
+    for coluna, titulo, valor, cor in indicadores_alertas:
+
+        with coluna:
+            st.markdown(f"""
+            <div class="metric-card">
+                <div class="metric-label">{titulo}</div>
+                <div class="metric-value" style="color:{cor};">{valor}</div>
+                <div class="metric-note">Dados demonstrativos</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("---")
+    st.markdown("### Filtros de alertas")
+
+    f1, f2, f3 = st.columns(3)
+
+    with f1:
+        filtro_status = st.selectbox(
+            "Status",
+            ["Todos", "Pendente", "Resolvido"]
+        )
+
+    with f2:
+        filtro_gravidade = st.selectbox(
+            "Gravidade",
+            ["Todas", "Crítica", "Alta", "Média"]
+        )
+
+    with f3:
+        filtro_epi = st.selectbox(
+            "Equipamento",
+            ["Todos", "Capacete", "Colete refletivo"]
+        )
+
+    dados_filtrados = st.session_state.alertas.copy()
+
+    if filtro_status != "Todos":
+        dados_filtrados = dados_filtrados[
+            dados_filtrados["Status"] == filtro_status
+        ]
+
+    if filtro_gravidade != "Todas":
+        dados_filtrados = dados_filtrados[
+            dados_filtrados["Gravidade"] == filtro_gravidade
+        ]
+
+    if filtro_epi != "Todos":
+        dados_filtrados = dados_filtrados[
+            dados_filtrados["EPI ausente"] == filtro_epi
+        ]
+
+    st.markdown("### Registros de segurança")
+
+    mostrar_alertas(dados_filtrados)
+
+    st.markdown("---")
+    st.markdown("### Gerenciar ocorrências")
+
+    pendentes_df = st.session_state.alertas[
+        st.session_state.alertas["Status"] == "Pendente"
+    ]
+
+    if not pendentes_df.empty:
+
+        opcoes = {}
+
+        for _, item in pendentes_df.iterrows():
+            descricao = (
+                f"Alerta #{item['ID']} — {item['Setor']} — "
+                f"{item['EPI ausente']} — {item['Horário']}"
+            )
+            opcoes[descricao] = item["ID"]
+
+        selecionado = st.selectbox(
+            "Selecione um alerta para resolver",
+            list(opcoes.keys())
+        )
+
+        if st.button("✓ Marcar alerta como resolvido"):
+
+            alerta_id = opcoes[selecionado]
+
+            st.session_state.alertas.loc[
+                st.session_state.alertas["ID"] == alerta_id,
+                "Status"
+            ] = "Resolvido"
+
+            st.success("Alerta marcado como resolvido!")
+            st.rerun()
+
+    else:
+        st.success("Todos os alertas foram resolvidos!")
+
+    st.markdown("---")
+    st.markdown("### Histórico geral de ocorrências")
+
+    filtro_historico = st.selectbox(
+        "Filtrar histórico",
         ["Todas", "Alerta", "Seguro"]
     )
 
-    dados = ocorrencias.copy()
+    historico = ocorrencias.copy()
 
-    if filtro != "Todas":
-        dados = dados[dados["Status"] == filtro]
+    if filtro_historico != "Todas":
+        historico = historico[
+            historico["Status"] == filtro_historico
+        ]
 
-    mostrar_tabela(dados)
+    mostrar_tabela(historico)
 
-    st.markdown("---")
     st.markdown("### Distribuição dos registros")
 
     st.bar_chart(ocorrencias["Status"].value_counts())
@@ -407,9 +627,6 @@ elif pagina == "Ocorrências":
 elif pagina == "Sobre o projeto":
 
     st.markdown("### Sobre o YourSAFEF")
-
-    # Conteúdo construído com componentes nativos do Streamlit
-    # para evitar que o HTML apareça como texto.
 
     st.markdown("""
     <div class="info-card">
@@ -457,7 +674,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.4.5")
+    st.markdown("**Versão:** 0.5.0")
 
 
 # =====================================
@@ -472,6 +689,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.4.5
+    • Versão 0.5.0
 </div>
 """, unsafe_allow_html=True)
