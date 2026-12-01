@@ -3,125 +3,142 @@ import pandas as pd
 from datetime import datetime, timedelta
 import plotly.express as px
 
-st.set_page_config(
-    page_title="YourSAFEF | Segurança Inteligente",
-    page_icon="🛡️",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
+st.set_page_config(page_title="YourSAFEF | Segurança Inteligente", page_icon="🛡️", layout="wide")
 
-# Identidade visual
 st.markdown("""
 <style>
-    .stApp { background: #0b1220; color: #edf2f7; }
-    [data-testid="stSidebar"] { background: #111c2d; }
-    [data-testid="stMetric"] {
-        background: #142238; border: 1px solid #263a55;
-        padding: 16px; border-radius: 12px;
-    }
-    .hero {
-        background: linear-gradient(115deg, #14283d, #102b32);
-        border: 1px solid #29465a; padding: 22px 24px;
-        border-radius: 16px; margin-bottom: 18px;
-    }
-    .muted { color: #a9b8ca; }
-    .demo {
-        background: #332b16; border: 1px solid #78622a;
-        color: #f7df9b; padding: 10px 14px; border-radius: 10px;
-        margin: 8px 0 18px 0;
-    }
-    div[data-testid="stDataFrame"] { border: 1px solid #263a55; border-radius: 10px; }
+:root{--bg:#0b1220;--panel:#111d30;--line:#2a405c;--text:#f3f6fb;--muted:#aab9cc}
+.stApp{background:var(--bg);color:var(--text)}
+[data-testid="stSidebar"]{background:#101b2c;border-right:1px solid var(--line)}
+[data-testid="stSidebar"] *{color:var(--text)}
+.block-container{padding-top:2rem;padding-bottom:3rem}
+h1,h2,h3{color:var(--text)!important;letter-spacing:-.02em}
+.hero{background:linear-gradient(115deg,#172d48,#12383b);border:1px solid #31546a;border-radius:18px;padding:26px 28px;margin-bottom:18px}
+.hero-kicker{color:#75d9d0;text-transform:uppercase;letter-spacing:.12em;font-size:.75rem;font-weight:700}
+.hero h1{margin:7px 0 5px;font-size:2.35rem}
+.hero p{margin:0;color:#c5d4e5}
+.demo{background:#332a17;border:1px solid #8a6d2c;color:#ffe5a3;padding:12px 15px;border-radius:12px;margin:12px 0 22px}
+.section-note{color:#aab9cc;font-size:.9rem;margin-top:-8px;margin-bottom:14px}
+.metric-card,.info-card{background:linear-gradient(145deg,#16263d,#111d30);border:1px solid #2a405c;border-radius:15px;padding:17px 18px;min-height:118px}
+.metric-label{color:#aebed1;font-size:.82rem;margin-bottom:8px}
+.metric-value{color:#f6f9ff;font-size:1.75rem;font-weight:750;line-height:1.15}
+.metric-help{color:#8fa4bd;font-size:.75rem;margin-top:8px}
+.status-pill{display:inline-block;border-radius:999px;padding:5px 10px;font-size:.78rem;font-weight:700;background:#3b3019;color:#ffdf91;border:1px solid #80652c}
+.info-card p{margin-bottom:0;color:#aab9cc}
+div[data-testid="stDataFrame"]{border:1px solid #2a405c;border-radius:12px;overflow:hidden}
+hr{border-color:#2a405c}
 </style>
 """, unsafe_allow_html=True)
 
-# Dados fictícios apenas para demonstrar o layout. Substituir pela integração real.
-now = datetime.now()
-events = pd.DataFrame([
-    {"Horário": now - timedelta(minutes=8), "Ocorrência": "Capacete ausente", "EPI": "Capacete", "Status": "Alerta"},
-    {"Horário": now - timedelta(minutes=24), "Ocorrência": "Colete detectado", "EPI": "Colete", "Status": "Seguro"},
-    {"Horário": now - timedelta(minutes=41), "Ocorrência": "Capacete detectado", "EPI": "Capacete", "Status": "Seguro"},
-    {"Horário": now - timedelta(minutes=57), "Ocorrência": "Colete ausente", "EPI": "Colete", "Status": "Alerta"},
-    {"Horário": now - timedelta(minutes=83), "Ocorrência": "Capacete detectado", "EPI": "Capacete", "Status": "Seguro"},
+# Dados demonstrativos: não representam detecções reais.
+agora = datetime.now()
+eventos = pd.DataFrame([
+    {"Horário": agora-timedelta(minutes=8), "Ocorrência":"Capacete ausente", "EPI":"Capacete", "Status":"Alerta"},
+    {"Horário": agora-timedelta(minutes=24), "Ocorrência":"Colete detectado", "EPI":"Colete", "Status":"Seguro"},
+    {"Horário": agora-timedelta(minutes=41), "Ocorrência":"Capacete detectado", "EPI":"Capacete", "Status":"Seguro"},
+    {"Horário": agora-timedelta(minutes=57), "Ocorrência":"Colete ausente", "EPI":"Colete", "Status":"Alerta"},
+    {"Horário": agora-timedelta(minutes=83), "Ocorrência":"Capacete detectado", "EPI":"Capacete", "Status":"Seguro"},
 ])
 
 with st.sidebar:
-    st.markdown("# 🛡️ YourSAFEF")
-    st.caption("Monitoramento inteligente de EPIs")
+    st.markdown("## 🛡️ YourSAFEF")
+    st.caption("SEGURANÇA INTELIGENTE")
     st.divider()
-    page = st.radio("NAVEGAÇÃO", ["Visão geral", "Ocorrências", "Monitoramento", "Sobre o projeto"])
+    pagina = st.radio("MENU PRINCIPAL", ["Visão geral","Monitoramento","Ocorrências","Sobre o projeto"])
     st.divider()
-    st.caption("Protótipo em desenvolvimento")
-    st.caption("Versão 0.1.0")
+    st.markdown("**STATUS DO PROJETO**")
+    st.markdown('<span class="status-pill">Protótipo em desenvolvimento</span>', unsafe_allow_html=True)
+    st.caption("Versão 0.2.0")
+    st.caption("Câmera e modelos de IA ainda não conectados.")
 
-if page == "Visão geral":
-    st.markdown("""
-    <div class="hero">
-      <h1 style="margin:0;color:#f4f8fc;">YourSAFEF</h1>
-      <p class="muted" style="margin:6px 0 0 0;">Sistema inteligente de identificação de equipamentos de proteção individual</p>
-    </div>
-    <div class="demo">⚠️ MODO DEMONSTRAÇÃO — os indicadores e ocorrências abaixo são dados fictícios. Ainda não estão conectados à câmera nem aos modelos de IA.</div>
-    """, unsafe_allow_html=True)
+st.markdown("""
+<div class="hero">
+  <div class="hero-kicker">Plataforma de segurança ocupacional</div>
+  <h1>🛡️ YourSAFEF</h1>
+  <p>Monitoramento inteligente do uso de equipamentos de proteção individual.</p>
+</div>
+<div class="demo"><strong>MODO DEMONSTRAÇÃO</strong> — os registros e indicadores desta versão são ilustrativos.
+Nenhuma câmera ou modelo de inteligência artificial está conectado neste momento.</div>
+""", unsafe_allow_html=True)
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Pessoas monitoradas", "—", help="Será preenchido após integração com a visão computacional.")
-    c2.metric("EPIs identificados", "—")
-    c3.metric("Ocorrências hoje", "2", help="Número ilustrativo.")
-    c4.metric("Status do sistema", "Em testes")
-
-    st.subheader("Últimas ocorrências — dados ilustrativos")
-    view = events.copy()
-    view["Horário"] = view["Horário"].dt.strftime("%d/%m/%Y %H:%M:%S")
-    st.dataframe(view, use_container_width=True, hide_index=True)
-
-    left, right = st.columns(2)
-    with left:
-        st.subheader("Ocorrências por tipo")
-        counts = pd.DataFrame({"Tipo": ["Capacete ausente", "Colete ausente"], "Quantidade": [1, 1]})
-        fig = px.bar(counts, x="Tipo", y="Quantidade", color="Tipo", text="Quantidade")
-        fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
-    with right:
-        st.subheader("Distribuição de status")
-        status = pd.DataFrame({"Status": ["Seguro", "Alerta"], "Quantidade": [3, 2]})
-        fig2 = px.pie(status, names="Status", values="Quantidade", hole=.58)
-        fig2.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(fig2, use_container_width=True)
-
-elif page == "Ocorrências":
-    st.title("Registro de ocorrências")
-    st.markdown('<div class="demo">Dados fictícios para validação visual. A gravação automática será implementada na integração com o modelo.</div>', unsafe_allow_html=True)
-    status_filter = st.multiselect("Filtrar por status", ["Alerta", "Seguro"], default=["Alerta", "Seguro"])
-    filtered = events[events["Status"].isin(status_filter)].copy()
-    filtered["Horário"] = filtered["Horário"].dt.strftime("%d/%m/%Y %H:%M:%S")
-    st.dataframe(filtered, use_container_width=True, hide_index=True)
-    st.caption("Na próxima etapa, este histórico será alimentado pelo sistema de detecção e salvo em banco de dados.")
-
-elif page == "Monitoramento":
-    st.title("Monitoramento")
-    st.warning("Câmera ainda não conectada. O Google Colab executa o código em um ambiente remoto; o acesso à webcam USB precisa ser implementado por um método compatível.")
-    st.info("Etapa planejada: receber as detecções dos modelos YOLO (capacete e colete), validar a ausência de EPI e registrar alertas.")
-    a, b = st.columns(2)
+if pagina == "Visão geral":
+    st.subheader("Painel geral")
+    st.markdown('<div class="section-note">Resumo visual do protótipo. Os números abaixo não representam monitoramento real.</div>', unsafe_allow_html=True)
+    metricas = [
+        ("Pessoas monitoradas","—","Disponível após integração com a câmera"),
+        ("EPIs identificados","—","Aguardando conexão dos modelos YOLO"),
+        ("Ocorrências ilustrativas","2","Exemplo de alertas no painel"),
+        ("Status do sistema","Em testes","Protótipo sem captura em tempo real"),
+    ]
+    cols = st.columns(4)
+    for col,(rotulo,valor,ajuda) in zip(cols,metricas):
+        with col:
+            st.markdown(f'<div class="metric-card"><div class="metric-label">{rotulo}</div><div class="metric-value">{valor}</div><div class="metric-help">{ajuda}</div></div>',unsafe_allow_html=True)
+    st.write("")
+    st.subheader("Atividade recente")
+    visual=eventos.copy()
+    visual["Horário"]=visual["Horário"].dt.strftime("%d/%m/%Y %H:%M")
+    st.dataframe(visual,use_container_width=True,hide_index=True)
+    a,b=st.columns(2)
     with a:
-        st.markdown("### 🪖 Capacete")
-        st.metric("Detecção", "Aguardando integração")
+        st.subheader("Ocorrências por EPI")
+        dados=pd.DataFrame({"Tipo":["Capacete ausente","Colete ausente"],"Quantidade":[1,1]})
+        fig=px.bar(dados,x="Tipo",y="Quantidade",text="Quantidade")
+        fig.update_traces(marker_color="#55a6ff",textposition="outside")
+        fig.update_layout(template="plotly_dark",paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="rgba(0,0,0,0)",margin=dict(l=10,r=10,t=25,b=10),showlegend=False)
+        st.plotly_chart(fig,use_container_width=True)
     with b:
-        st.markdown("### 🦺 Colete")
-        st.metric("Detecção", "Aguardando integração")
+        st.subheader("Distribuição dos registros")
+        dados_status=pd.DataFrame({"Status":["Seguro","Alerta"],"Quantidade":[3,2]})
+        fig2=px.pie(dados_status,names="Status",values="Quantidade",hole=.62)
+        fig2.update_traces(textposition="inside",textinfo="percent+label")
+        fig2.update_layout(template="plotly_dark",paper_bgcolor="rgba(0,0,0,0)",margin=dict(l=10,r=10,t=25,b=10),showlegend=False)
+        st.plotly_chart(fig2,use_container_width=True)
 
-elif page == "Sobre o projeto":
-    st.title("Sobre o YourSAFEF")
-    st.write(
-        "O YourSAFEF é um protótipo de sistema de monitoramento inteligente voltado à "
-        "identificação do uso de equipamentos de proteção individual (EPIs), com foco "
-        "inicial em capacete e colete. A proposta é utilizar visão computacional para "
-        "identificar situações de ausência de EPI e gerar registros e alertas."
-    )
-    st.subheader("Arquitetura planejada")
-    st.markdown("""
-    1. **Visão computacional:** modelos YOLO para identificar capacete e colete.
-    2. **Processamento:** Python e OpenCV para receber e tratar as detecções.
-    3. **Painel web:** Streamlit para exibir status e histórico.
-    4. **Banco de dados:** Supabase para armazenar ocorrências.
-    5. **Notificações:** Telegram para envio de alertas.
-    """)
-    st.caption("Este painel é uma base inicial. A integração real será feita nas próximas etapas.")
+elif pagina == "Monitoramento":
+    st.subheader("Central de monitoramento")
+    st.markdown('<div class="section-note">Área preparada para receber a câmera e os modelos de visão computacional.</div>',unsafe_allow_html=True)
+    st.warning("Captura de vídeo indisponível nesta versão. A câmera será integrada em uma etapa posterior.")
+    c1,c2=st.columns(2)
+    with c1:
+        st.markdown('<div class="info-card"><h3>🪖 Capacete</h3><p><strong>Estado:</strong> aguardando integração</p><p><strong>Modelo:</strong> YOLO — capacete / sem capacete</p></div>',unsafe_allow_html=True)
+    with c2:
+        st.markdown('<div class="info-card"><h3>🦺 Colete refletivo</h3><p><strong>Estado:</strong> aguardando integração</p><p><strong>Modelo:</strong> YOLO — colete / sem colete</p></div>',unsafe_allow_html=True)
+    st.write("")
+    st.markdown("#### Fluxo planejado")
+    etapas=st.columns(4)
+    for col,num,titulo,desc in zip(etapas,["01","02","03","04"],["Captura","Detecção","Validação","Alerta"],["Receber imagem da câmera","Identificar capacete e colete","Verificar ausência de EPI","Registrar e notificar ocorrência"]):
+        with col:
+            st.markdown(f'<div class="info-card"><div class="hero-kicker">{num}</div><h3>{titulo}</h3><p>{desc}</p></div>',unsafe_allow_html=True)
+
+elif pagina == "Ocorrências":
+    st.subheader("Registro de ocorrências")
+    st.markdown('<div class="section-note">Histórico ilustrativo para validar a apresentação e os filtros do painel.</div>',unsafe_allow_html=True)
+    f1,f2=st.columns(2)
+    with f1:
+        filtro_status=st.multiselect("Status",["Alerta","Seguro"],default=["Alerta","Seguro"])
+    with f2:
+        filtro_epi=st.multiselect("Equipamento",["Capacete","Colete"],default=["Capacete","Colete"])
+    filtrados=eventos[eventos["Status"].isin(filtro_status)&eventos["EPI"].isin(filtro_epi)].copy()
+    filtrados["Horário"]=filtrados["Horário"].dt.strftime("%d/%m/%Y %H:%M:%S")
+    st.dataframe(filtrados,use_container_width=True,hide_index=True)
+    st.caption(f"{len(filtrados)} registro(s) demonstrativo(s) exibido(s).")
+    st.info("Na integração real, cada ocorrência será gerada pelas detecções, com data, horário, tipo de EPI e status.")
+
+elif pagina == "Sobre o projeto":
+    st.subheader("Sobre o YourSAFEF")
+    st.write("O YourSAFEF é um protótipo de sistema de monitoramento inteligente voltado à identificação do uso de equipamentos de proteção individual (EPIs), com foco inicial em capacete e colete refletivo. A proposta é utilizar visão computacional para identificar situações de ausência de EPI e gerar registros e alertas.")
+    st.markdown("### Arquitetura planejada")
+    arquitetura=[
+        ("Visão computacional","Modelos YOLO para identificar capacete, ausência de capacete, colete e ausência de colete."),
+        ("Processamento","Python e OpenCV para receber imagens e tratar as detecções."),
+        ("Painel web","Streamlit para apresentar indicadores, status e histórico."),
+        ("Armazenamento","Banco de dados para guardar as ocorrências."),
+        ("Notificações","Telegram para encaminhar alertas de segurança."),
+        ("Sinalização local","Arduino, buzzer e sinalização visual conforme a lógica definida no protótipo."),
+    ]
+    for titulo,descricao in arquitetura:
+        st.markdown(f"**{titulo}**")
+        st.write(descricao)
+    st.divider()
+    st.caption("YourSAFEF • Protótipo em desenvolvimento • Versão 0.2.0")
