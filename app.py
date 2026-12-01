@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.6.1
+# YOURSAFEF - VERSÃO 0.6.2
 # =====================================
 
 st.set_page_config(
@@ -172,6 +172,21 @@ h1, h2, h3 {
     color: #67d6ff !important;
 }
 
+.alert-section {
+    background: #101e30;
+    border: 1px solid #263e59;
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 14px;
+}
+
+.section-description {
+    color: #91a8c3;
+    font-size: 12px;
+    margin-top: -8px;
+    margin-bottom: 18px;
+}
+
 .stButton button,
 .stFormSubmitButton button {
     background: #087eaa;
@@ -179,11 +194,38 @@ h1, h2, h3 {
     border: none;
     border-radius: 8px;
     min-height: 40px;
+    font-weight: 600;
+}
+
+.stButton button:hover,
+.stFormSubmitButton button:hover {
+    background: #0b91c2;
+    color: white;
+    border: none;
+}
+
+div[data-baseweb="select"] > div {
+    background: #14263b;
+    border-color: #31516d;
+}
+
+.stTextInput input {
+    background: #14263b;
+    color: #edf4ff;
+    border-color: #31516d;
 }
 
 hr {
     border-color: #263e59;
 }
+
+div[data-testid="stForm"] {
+    background: #101e30;
+    border: 1px solid #263e59;
+    border-radius: 14px;
+    padding: 20px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -275,7 +317,7 @@ ocorrencias = pd.DataFrame([
 
 
 # =====================================
-# CENTRAL DE ALERTAS
+# CENTRAL DE ALERTAS - DADOS
 # =====================================
 
 if "alertas" not in st.session_state:
@@ -374,7 +416,7 @@ def mostrar_tabela(dados):
 
 
 # =====================================
-# TABELA DE ALERTAS
+# TABELA DE ALERTAS - VERSÃO 0.6.2
 # =====================================
 
 def mostrar_alertas(dados):
@@ -387,45 +429,81 @@ def mostrar_alertas(dados):
 
     for _, item in dados.iterrows():
 
-        gravidade = item["Gravidade"]
+        gravidade = str(item["Gravidade"])
         observacao = escape(str(item.get("Observação", "")))
 
         if not observacao.strip():
             observacao = "—"
 
         if gravidade == "Crítica":
-            cor = "#fda4af"
-            fundo = "#401e29"
+            gravidade_cor = "#fda4af"
+            gravidade_fundo = "#401e29"
         elif gravidade == "Alta":
-            cor = "#fdba74"
-            fundo = "#422b19"
+            gravidade_cor = "#fdba74"
+            gravidade_fundo = "#422b19"
         else:
-            cor = "#fde68a"
-            fundo = "#403719"
+            gravidade_cor = "#fde68a"
+            gravidade_fundo = "#403719"
 
         if item["Status"] == "Pendente":
             status_cor = "#fda4af"
             status_fundo = "#401e29"
+            status_texto = "● Pendente"
         else:
             status_cor = "#6ee7b7"
             status_fundo = "#103a30"
+            status_texto = "● Resolvido"
 
-        linhas.append(
-            "<tr>"
-            f"<td style='padding:15px;'>{escape(str(item['Horário']))}</td>"
-            f"<td style='padding:15px;'>{escape(str(item['Setor']))}</td>"
-            f"<td style='padding:15px;'>{escape(str(item['EPI ausente']))}</td>"
-            f"<td style='padding:15px;'>"
-            f"<span style='background:{fundo};color:{cor};"
-            f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
-            f"{escape(str(gravidade))}</span></td>"
-            f"<td style='padding:15px;'>{observacao}</td>"
-            f"<td style='padding:15px;'>"
-            f"<span style='background:{status_fundo};color:{status_cor};"
-            f"padding:6px 10px;border-radius:20px;font-weight:bold;'>"
-            f"{escape(str(item['Status']))}</span></td>"
-            "</tr>"
-        )
+        linhas.append(f"""
+        <tr style="border-bottom:1px solid #263e59;">
+            <td style="padding:17px 15px;color:#91a8c3;white-space:nowrap;">
+                {escape(str(item['Horário']))}
+            </td>
+
+            <td style="padding:17px 15px;font-weight:600;">
+                {escape(str(item['Setor']))}
+            </td>
+
+            <td style="padding:17px 15px;">
+                {escape(str(item['EPI ausente']))}
+            </td>
+
+            <td style="padding:17px 15px;">
+                <span style="
+                    background:{gravidade_fundo};
+                    color:{gravidade_cor};
+                    padding:6px 11px;
+                    border-radius:20px;
+                    font-size:11px;
+                    font-weight:700;
+                    white-space:nowrap;">
+                    {escape(gravidade)}
+                </span>
+            </td>
+
+            <td style="
+                padding:17px 15px;
+                color:#aebfd2;
+                max-width:260px;
+                white-space:normal;
+                line-height:1.5;">
+                {observacao}
+            </td>
+
+            <td style="padding:17px 15px;">
+                <span style="
+                    background:{status_fundo};
+                    color:{status_cor};
+                    padding:6px 11px;
+                    border-radius:20px;
+                    font-size:11px;
+                    font-weight:700;
+                    white-space:nowrap;">
+                    {status_texto}
+                </span>
+            </td>
+        </tr>
+        """)
 
     html = """
     <div style="
@@ -437,22 +515,27 @@ def mostrar_alertas(dados):
 
     <table style="
         width:100%;
-        min-width:900px;
+        min-width:950px;
         border-collapse:collapse;
         color:#e5efff;
-        font-family:Arial,sans-serif;
-        font-size:13px;">
+        font-family:Inter,Arial,sans-serif;
+        font-size:12px;">
 
     <thead>
-    <tr style="background:#172b41;color:#7dd3fc;">
-        <th style="padding:15px;text-align:left;">HORÁRIO</th>
-        <th style="padding:15px;text-align:left;">SETOR</th>
-        <th style="padding:15px;text-align:left;">EPI AUSENTE</th>
-        <th style="padding:15px;text-align:left;">GRAVIDADE</th>
-        <th style="padding:15px;text-align:left;">OBSERVAÇÃO</th>
-        <th style="padding:15px;text-align:left;">STATUS</th>
+    <tr style="
+        background:#172b41;
+        color:#7dd3fc;
+        font-size:10px;
+        letter-spacing:1px;">
+        <th style="padding:16px 15px;text-align:left;">HORÁRIO</th>
+        <th style="padding:16px 15px;text-align:left;">SETOR</th>
+        <th style="padding:16px 15px;text-align:left;">EPI AUSENTE</th>
+        <th style="padding:16px 15px;text-align:left;">GRAVIDADE</th>
+        <th style="padding:16px 15px;text-align:left;">OBSERVAÇÃO</th>
+        <th style="padding:16px 15px;text-align:left;">STATUS</th>
     </tr>
     </thead>
+
     <tbody>
     """ + "".join(linhas) + """
     </tbody>
@@ -460,8 +543,13 @@ def mostrar_alertas(dados):
     </div>
     """
 
-    altura = min(550, 75 + len(dados) * 65)
-    components.html(html, height=altura, scrolling=True)
+    altura = min(560, 65 + len(dados) * 68)
+
+    components.html(
+        html,
+        height=altura,
+        scrolling=True
+    )
 
 
 # =====================================
@@ -486,7 +574,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.6.1")
+    st.caption("Versão 0.6.2")
 
 
 # =====================================
@@ -557,7 +645,6 @@ if pagina == "Visão geral":
             """, unsafe_allow_html=True)
 
     st.markdown("")
-
     st.markdown("### Distribuição de alertas por gravidade")
 
     ordem_gravidade = ["Crítica", "Alta", "Média"]
@@ -676,6 +763,8 @@ elif pagina == "Ocorrências":
         ]
     )
 
+    # INDICADORES
+
     c1, c2, c3, c4 = st.columns(4)
 
     indicadores_alertas = [
@@ -704,9 +793,9 @@ elif pagina == "Ocorrências":
 
     st.markdown("### ＋ Registrar novo alerta")
 
-    st.caption(
-        "Cadastre uma ocorrência demonstrativa para acompanhar "
-        "no painel de segurança."
+    st.markdown(
+        '<p class="section-description">Registre uma ocorrência para acompanhamento da equipe de segurança.</p>',
+        unsafe_allow_html=True
     )
 
     with st.form("form_novo_alerta"):
@@ -781,7 +870,15 @@ elif pagina == "Ocorrências":
         )
 
     st.markdown("---")
+
+    # FILTROS
+
     st.markdown("### Filtros de alertas")
+
+    st.markdown(
+        '<p class="section-description">Utilize os filtros para localizar ocorrências específicas.</p>',
+        unsafe_allow_html=True
+    )
 
     f1, f2, f3 = st.columns(3)
 
@@ -820,12 +917,28 @@ elif pagina == "Ocorrências":
             dados_filtrados["EPI ausente"] == filtro_epi
         ]
 
+    st.markdown("---")
+
+    # REGISTROS
+
     st.markdown("### Registros de segurança")
+
+    st.caption(
+        f"Exibindo {len(dados_filtrados)} de {total} alerta(s) cadastrado(s)."
+    )
 
     mostrar_alertas(dados_filtrados)
 
     st.markdown("---")
+
+    # GERENCIAR OCORRÊNCIAS
+
     st.markdown("### Gerenciar ocorrências")
+
+    st.markdown(
+        '<p class="section-description">Selecione um alerta pendente para registrar sua resolução.</p>',
+        unsafe_allow_html=True
+    )
 
     pendentes_df = st.session_state.alertas[
         st.session_state.alertas["Status"] == "Pendente"
@@ -858,13 +971,17 @@ elif pagina == "Ocorrências":
                 "Status"
             ] = "Resolvido"
 
-            st.success("Alerta marcado como resolvido!")
+            st.session_state.pop("ultimo_alerta_cadastrado", None)
+
             st.rerun()
 
     else:
         st.success("Todos os alertas foram resolvidos!")
 
     st.markdown("---")
+
+    # HISTÓRICO GERAL
+
     st.markdown("### Histórico geral de ocorrências")
 
     filtro_historico = st.selectbox(
@@ -949,7 +1066,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.6.1")
+    st.markdown("**Versão:** 0.6.2")
 
 
 # =====================================
@@ -964,6 +1081,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.6.1
+    • Versão 0.6.2
 </div>
 """, unsafe_allow_html=True)
