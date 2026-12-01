@@ -3,32 +3,28 @@ import streamlit as st
 import pandas as pd
 from html import escape
 
-# =========================================
-# YOURSAFEF | VERSÃO 0.4.3
-# =========================================
+# =====================================
+# YOURSAFEF - VERSÃO 0.4.4
+# =====================================
 
 st.set_page_config(
     page_title="YourSAFEF | Segurança Inteligente",
     page_icon="🛡️",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
-# =========================================
-# ESTILO VISUAL
-# =========================================
+# =====================================
+# ESTILO
+# =====================================
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
 .stApp {
     background: #080f1c;
     color: #edf4ff;
+    font-family: Inter, sans-serif;
 }
 
 [data-testid="stSidebar"] {
@@ -42,7 +38,6 @@ html, body, [class*="css"] {
 
 .block-container {
     padding-top: 2rem;
-    padding-bottom: 2rem;
 }
 
 h1, h2, h3 {
@@ -50,52 +45,32 @@ h1, h2, h3 {
 }
 
 .metric-card {
-    background: linear-gradient(145deg, #14263b, #101c2d);
+    background: #14263b;
     border: 1px solid #263e59;
     border-radius: 14px;
     padding: 20px;
-    min-height: 125px;
+    min-height: 120px;
 }
 
 .metric-label {
     color: #91a8c3;
     font-size: 12px;
-    font-weight: 600;
 }
 
 .metric-value {
     font-size: 29px;
     font-weight: 800;
-    color: #f2f7ff;
     margin-top: 12px;
 }
 
 .metric-note {
-    font-size: 11px;
     color: #7dd3fc;
+    font-size: 11px;
     margin-top: 5px;
 }
 
-.panel {
-    background: #101e30;
-    border: 1px solid #263e59;
-    border-radius: 14px;
-    padding: 20px;
-}
-
-.panel-title {
-    font-size: 17px;
-    font-weight: 700;
-    margin-bottom: 15px;
-}
-
 .camera-screen {
-    background: radial-gradient(
-        ellipse at center,
-        #263d50,
-        #101e2e 65%,
-        #091321
-    );
+    background: #101e30;
     border: 1px solid #31516d;
     border-radius: 14px;
     min-height: 300px;
@@ -105,22 +80,6 @@ h1, h2, h3 {
     justify-content: center;
     text-align: center;
     padding: 25px;
-}
-
-.camera-icon {
-    font-size: 55px;
-    margin-bottom: 12px;
-}
-
-.camera-title {
-    font-size: 19px;
-    font-weight: 700;
-    color: #e5f2ff;
-}
-
-.muted {
-    color: #91a8c3;
-    font-size: 12px;
 }
 
 .status-ok {
@@ -141,17 +100,9 @@ h1, h2, h3 {
     font-weight: 700;
 }
 
-.stButton button {
-    background: #087eaa;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    font-weight: 600;
-}
-
-.stButton button:hover {
-    background: #0b9bcf;
-    color: white;
+.muted {
+    color: #91a8c3;
+    font-size: 12px;
 }
 
 hr {
@@ -161,9 +112,9 @@ hr {
 """, unsafe_allow_html=True)
 
 
-# =========================================
-# DADOS DE DEMONSTRAÇÃO
-# =========================================
+# =====================================
+# DADOS DEMONSTRATIVOS
+# =====================================
 
 ocorrencias = pd.DataFrame([
     ["14:32:08", "Setor A", "Capacete ausente", "Alerta"],
@@ -174,80 +125,83 @@ ocorrencias = pd.DataFrame([
 ], columns=["Horário", "Área", "Ocorrência", "Status"])
 
 
-# =========================================
-# COMPONENTE DE TABELA
-# =========================================
+# =====================================
+# TABELA DE OCORRÊNCIAS
+# =====================================
 
 def mostrar_tabela(dados):
 
-    linhas = ""
+    if dados.empty:
+        st.info("Nenhuma ocorrência encontrada.")
+        return
+
+    linhas = []
 
     for _, item in dados.iterrows():
 
-        status = escape(str(item["Status"]))
-
-        if status == "Alerta":
-            cor = "#fda4af"
-            fundo = "#401e29"
+        if item["Status"] == "Alerta":
+            status_html = (
+                '<span style="background:#401e29;'
+                'color:#fda4af;padding:6px 12px;'
+                'border-radius:20px;font-weight:700;">'
+                '● Alerta</span>'
+            )
         else:
-            cor = "#6ee7b7"
-            fundo = "#103a30"
+            status_html = (
+                '<span style="background:#103a30;'
+                'color:#6ee7b7;padding:6px 12px;'
+                'border-radius:20px;font-weight:700;">'
+                '● Seguro</span>'
+            )
 
-        linhas += f"""
-        <tr>
-            <td>{escape(str(item["Horário"]))}</td>
-            <td>{escape(str(item["Área"]))}</td>
-            <td>{escape(str(item["Ocorrência"]))}</td>
-            <td>
-                <span style="
-                    background:{fundo};
-                    color:{cor};
-                    padding:6px 12px;
-                    border-radius:20px;
-                    font-weight:700;
-                    font-size:12px;">
-                    {status}
-                </span>
-            </td>
-        </tr>
-        """
+        linhas.append(
+            "<tr>"
+            f"<td>{escape(str(item['Horário']))}</td>"
+            f"<td>{escape(str(item['Área']))}</td>"
+            f"<td>{escape(str(item['Ocorrência']))}</td>"
+            f"<td>{status_html}</td>"
+            "</tr>"
+        )
 
-    html = f"""
+    html = """
     <div style="
-        overflow-x:auto;
         background:#101e30;
         border:1px solid #263e59;
-        border-radius:14px;">
+        border-radius:14px;
+        overflow-x:auto;
+        width:100%;">
 
-        <table style="
-            width:100%;
-            min-width:550px;
-            border-collapse:collapse;
-            color:#e5efff;
-            font-size:13px;">
+    <table style="
+        width:100%;
+        min-width:550px;
+        border-collapse:collapse;
+        color:#e5efff;
+        font-family:Arial,sans-serif;
+        font-size:13px;">
 
-            <thead>
-                <tr style="background:#172b41;color:#7dd3fc;">
-                    <th style="padding:16px;text-align:left;">HORÁRIO</th>
-                    <th style="padding:16px;text-align:left;">ÁREA</th>
-                    <th style="padding:16px;text-align:left;">OCORRÊNCIA</th>
-                    <th style="padding:16px;text-align:left;">STATUS</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {linhas}
-            </tbody>
-        </table>
+    <thead>
+    <tr style="background:#172b41;color:#7dd3fc;">
+        <th style="padding:16px;text-align:left;">HORÁRIO</th>
+        <th style="padding:16px;text-align:left;">ÁREA</th>
+        <th style="padding:16px;text-align:left;">OCORRÊNCIA</th>
+        <th style="padding:16px;text-align:left;">STATUS</th>
+    </tr>
+    </thead>
+    <tbody>
+    """ + "".join(linhas) + """
+    </tbody>
+    </table>
     </div>
     """
 
-    st.markdown(html, unsafe_allow_html=True)
+    # Componente HTML nativo do Streamlit
+    import streamlit.components.v1 as components
+    components.html(html, height=300, scrolling=True)
 
 
-# =========================================
+# =====================================
 # MENU LATERAL
-# =========================================
+# =====================================
 
 with st.sidebar:
 
@@ -266,34 +220,32 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.markdown("**SISTEMA**")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.4.3")
+    st.caption("Versão 0.4.4")
 
 
-# =========================================
+# =====================================
 # CABEÇALHO
-# =========================================
+# =====================================
 
-st.markdown("""
-<div style="color:#65c8ef;font-size:12px;font-weight:700;letter-spacing:2px;">
-INDUSTRIAL SAFETY INTELLIGENCE
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    '<p style="color:#65c8ef;font-size:12px;'
+    'font-weight:700;letter-spacing:2px;">'
+    'INDUSTRIAL SAFETY INTELLIGENCE</p>',
+    unsafe_allow_html=True
+)
 
 st.title("Painel de Segurança")
 
 st.markdown(
-    '<p style="color:#91a8c3;">'
-    'Monitoramento inteligente de equipamentos de proteção individual'
-    '</p>',
+    '<p class="muted">Monitoramento inteligente de equipamentos de proteção individual</p>',
     unsafe_allow_html=True
 )
 
 
-# =========================================
+# =====================================
 # VISÃO GERAL
-# =========================================
+# =====================================
 
 if pagina == "Visão geral":
 
@@ -308,9 +260,7 @@ if pagina == "Visão geral":
         ("STATUS DO SISTEMA", "ATIVO", "Painel demonstrativo")
     ]
 
-    for coluna, indicador in zip(colunas, indicadores):
-
-        titulo, valor, nota = indicador
+    for coluna, (titulo, valor, nota) in zip(colunas, indicadores):
 
         with coluna:
             st.markdown(f"""
@@ -331,14 +281,12 @@ if pagina == "Visão geral":
 
         st.markdown("""
         <div class="camera-screen">
-            <div class="camera-icon">📹</div>
-            <div class="camera-title">ÁREA DE MONITORAMENTO</div>
-            <p class="muted">
-                Visualização reservada para a câmera industrial
-            </p>
-            <div style="color:#67d6ff;font-size:12px;margin-top:15px;">
+            <div style="font-size:55px;">📹</div>
+            <h3>ÁREA DE MONITORAMENTO</h3>
+            <p class="muted">Visualização reservada para a câmera industrial</p>
+            <p style="color:#67d6ff;font-size:12px;">
                 ● AGUARDANDO CONEXÃO COM A CÂMERA
-            </div>
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -351,9 +299,9 @@ if pagina == "Visão geral":
         st.markdown("""
         <div class="status-ok">
             🟢 CAPACETE
-            <div style="font-size:12px;font-weight:400;">
+            <p style="font-size:12px;font-weight:400;">
                 Identificado — exemplo demonstrativo
-            </div>
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -362,21 +310,8 @@ if pagina == "Visão geral":
         st.markdown("""
         <div class="status-alert">
             🔴 COLETE REFLETIVO
-            <div style="font-size:12px;font-weight:400;">
+            <p style="font-size:12px;font-weight:400;">
                 Ausente — exemplo demonstrativo
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown("")
-        st.markdown("""
-        <div class="panel">
-            <b>Central de alertas</b>
-            <p style="color:#fda4af;font-size:13px;">
-                ⚠ Ocorrência ilustrativa
-            </p>
-            <p class="muted">
-                Exemplo de identificação de EPI ausente.
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -387,9 +322,9 @@ if pagina == "Visão geral":
     mostrar_tabela(ocorrencias.head(4))
 
 
-# =========================================
+# =====================================
 # MONITORAMENTO
-# =========================================
+# =====================================
 
 elif pagina == "Monitoramento":
 
@@ -397,43 +332,17 @@ elif pagina == "Monitoramento":
 
     st.markdown("""
     <div class="camera-screen" style="min-height:380px;">
-        <div class="camera-icon">📹</div>
-        <div class="camera-title">
-            MONITORAMENTO DE AMBIENTE INDUSTRIAL
-        </div>
+        <div style="font-size:55px;">📹</div>
+        <h3>MONITORAMENTO INDUSTRIAL</h3>
         <p class="muted">
             Área reservada para transmissão da câmera
             e análise por inteligência artificial.
         </p>
-        <div style="color:#67d6ff;font-size:12px;margin-top:15px;">
+        <p style="color:#67d6ff;font-size:12px;">
             ● CÂMERA NÃO CONECTADA
-        </div>
+        </p>
     </div>
     """, unsafe_allow_html=True)
-
-    st.markdown("")
-
-    a, b = st.columns(2)
-
-    with a:
-        st.markdown("""
-        <div class="status-ok">
-            🟢 CAPACETE
-            <div style="font-size:12px;font-weight:400;">
-                Aguardando análise real
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with b:
-        st.markdown("""
-        <div class="status-ok">
-            🟢 COLETE REFLETIVO
-            <div style="font-size:12px;font-weight:400;">
-                Aguardando análise real
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
 
     st.info(
         "A integração com a câmera e os modelos de visão computacional "
@@ -441,18 +350,13 @@ elif pagina == "Monitoramento":
     )
 
 
-# =========================================
+# =====================================
 # OCORRÊNCIAS
-# =========================================
+# =====================================
 
 elif pagina == "Ocorrências":
 
     st.markdown("### Registro de ocorrências")
-
-    st.markdown(
-        '<p class="muted">Consulte os registros demonstrativos.</p>',
-        unsafe_allow_html=True
-    )
 
     filtro = st.selectbox(
         "Filtrar registros",
@@ -468,25 +372,31 @@ elif pagina == "Ocorrências":
 
     st.markdown("---")
     st.markdown("### Distribuição dos registros")
-
     st.bar_chart(ocorrencias["Status"].value_counts())
 
 
-# =========================================
+# =====================================
 # SOBRE O PROJETO
-# =========================================
+# =====================================
 
 elif pagina == "Sobre o projeto":
 
     st.markdown("### Sobre o YourSAFEF")
 
     st.markdown("""
-    <div class="panel">
+    <div style="
+        background:#101e30;
+        border:1px solid #263e59;
+        border-radius:14px;
+        padding:22px;">
+
         <h2 style="color:#67d6ff !important;">🛡️ YourSAFEF</h2>
-        <p style="font-size:16px;">
+
+        <p>
             Sistema inteligente de monitoramento de
             Equipamentos de Proteção Individual.
         </p>
+
         <p style="color:#91a8c3;">
             O projeto utiliza visão computacional e inteligência artificial
             para auxiliar na identificação do uso de capacetes e coletes
@@ -518,18 +428,21 @@ elif pagina == "Sobre o projeto":
         """)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.4.3")
+    st.markdown("**Versão:** 0.4.4")
 
 
-# =========================================
+# =====================================
 # RODAPÉ
-# =========================================
+# =====================================
 
 st.markdown("---")
 
 st.markdown("""
-<div style="text-align:center;color:#647e99;font-size:11px;">
+<div style="
+    text-align:center;
+    color:#647e99;
+    font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.4.3
+    • Versão 0.4.4
 </div>
 """, unsafe_allow_html=True)
