@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.6.2
+# YOURSAFEF - VERSÃO 0.6.3
 # =====================================
 
 st.set_page_config(
@@ -29,35 +29,23 @@ st.markdown("""
     font-family: Inter, sans-serif;
 }
 
-header[data-testid="stHeader"] {
-    background: #080f1c;
-}
-
-[data-testid="stToolbar"] {
-    right: 1rem;
-}
-
-#MainMenu, footer {
-    visibility: hidden;
-}
+header[data-testid="stHeader"] { background: #080f1c; }
+[data-testid="stToolbar"] { right: 1rem; }
+#MainMenu, footer { visibility: hidden; }
 
 [data-testid="stSidebar"] {
     background: #0d1929;
     border-right: 1px solid #263e59;
 }
 
-[data-testid="stSidebar"] * {
-    color: #dce8f7;
-}
+[data-testid="stSidebar"] * { color: #dce8f7; }
 
 .block-container {
     padding-top: 1rem;
     padding-bottom: 2rem;
 }
 
-h1, h2, h3 {
-    color: #f1f6ff !important;
-}
+h1, h2, h3 { color: #f1f6ff !important; }
 
 .brand-header {
     display: flex;
@@ -168,9 +156,7 @@ h1, h2, h3 {
     margin-bottom: 16px;
 }
 
-.info-card h3 {
-    color: #67d6ff !important;
-}
+.info-card h3 { color: #67d6ff !important; }
 
 .alert-section {
     background: #101e30;
@@ -215,9 +201,7 @@ div[data-baseweb="select"] > div {
     border-color: #31516d;
 }
 
-hr {
-    border-color: #263e59;
-}
+hr { border-color: #263e59; }
 
 div[data-testid="stForm"] {
     background: #101e30;
@@ -225,7 +209,6 @@ div[data-testid="stForm"] {
     border-radius: 14px;
     padding: 20px;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -266,7 +249,6 @@ def mostrar_grafico_horizontal(dados, cores=None):
                 <span>{escape(str(rotulo))}</span>
                 <strong style="color:#f1f6ff;">{int(valor)}</strong>
             </div>
-
             <div style="
                 width:100%;
                 height:8px;
@@ -290,17 +272,11 @@ def mostrar_grafico_horizontal(dados, cores=None):
         border-radius:12px;
         padding:20px 22px 5px 22px;
         font-family:Inter,Arial,sans-serif;">
-    """ + "".join(linhas) + """
-    </div>
-    """
+    """ + "".join(linhas) + "</div>"
 
     altura = max(105, len(dados) * 55 + 35)
 
-    components.html(
-        html,
-        height=altura,
-        scrolling=False
-    )
+    components.html(html, height=altura, scrolling=False)
 
 
 # =====================================
@@ -388,7 +364,6 @@ def mostrar_tabela(dados):
         border-radius:14px;
         overflow-x:auto;
         width:100%;">
-
     <table style="
         width:100%;
         min-width:550px;
@@ -396,7 +371,6 @@ def mostrar_tabela(dados):
         color:#e5efff;
         font-family:Arial,sans-serif;
         font-size:13px;">
-
     <thead>
     <tr style="background:#172b41;color:#7dd3fc;">
         <th style="padding:16px;text-align:left;">HORÁRIO</th>
@@ -416,7 +390,7 @@ def mostrar_tabela(dados):
 
 
 # =====================================
-# TABELA DE ALERTAS - VERSÃO 0.6.2
+# CARTÕES DA CENTRAL DE ALERTAS - 0.6.3
 # =====================================
 
 def mostrar_alertas(dados):
@@ -425,125 +399,194 @@ def mostrar_alertas(dados):
         st.info("Nenhum alerta encontrado com esses filtros.")
         return
 
-    linhas = []
+    cartoes = []
 
     for _, item in dados.iterrows():
 
         gravidade = str(item["Gravidade"])
-        observacao = escape(str(item.get("Observação", "")))
-
-        if not observacao.strip():
-            observacao = "—"
+        status = str(item["Status"])
+        epi = str(item["EPI ausente"])
+        observacao = str(item.get("Observação", "")).strip()
 
         if gravidade == "Crítica":
-            gravidade_cor = "#fda4af"
-            gravidade_fundo = "#401e29"
+            cor = "#fb7185"
+            fundo = "#351d2a"
+            borda = "#713b43"
+            icone = "🚨"
+            chamada = "AÇÃO IMEDIATA"
         elif gravidade == "Alta":
-            gravidade_cor = "#fdba74"
-            gravidade_fundo = "#422b19"
+            cor = "#fb923c"
+            fundo = "#35251d"
+            borda = "#715039"
+            icone = "⚠️"
+            chamada = "ATENÇÃO NECESSÁRIA"
         else:
-            gravidade_cor = "#fde68a"
-            gravidade_fundo = "#403719"
+            cor = "#facc15"
+            fundo = "#332d1c"
+            borda = "#715b32"
+            icone = "⚠️"
+            chamada = "ATENÇÃO"
 
-        if item["Status"] == "Pendente":
+        if status == "Pendente":
             status_cor = "#fda4af"
             status_fundo = "#401e29"
-            status_texto = "● Pendente"
+            status_texto = "● PENDENTE"
         else:
             status_cor = "#6ee7b7"
             status_fundo = "#103a30"
-            status_texto = "● Resolvido"
+            status_texto = "● RESOLVIDO"
 
-        linhas.append(f"""
-        <tr style="border-bottom:1px solid #263e59;">
-            <td style="padding:17px 15px;color:#91a8c3;white-space:nowrap;">
-                {escape(str(item['Horário']))}
-            </td>
+        observacao_html = (
+            escape(observacao)
+            if observacao
+            else "Nenhuma observação registrada."
+        )
 
-            <td style="padding:17px 15px;font-weight:600;">
-                {escape(str(item['Setor']))}
-            </td>
+        if "Capacete" in epi and "colete" in epi.lower():
+            icone_epi = "🦺"
+        elif "Capacete" in epi:
+            icone_epi = "⛑️"
+        else:
+            icone_epi = "🦺"
 
-            <td style="padding:17px 15px;">
-                {escape(str(item['EPI ausente']))}
-            </td>
+        cartoes.append(f"""
+        <div style="
+            background:linear-gradient(110deg, #17283b, #111e30);
+            border:1px solid {borda};
+            border-left:5px solid {cor};
+            border-radius:13px;
+            padding:19px 21px;
+            margin-bottom:14px;
+            font-family:Inter,Arial,sans-serif;
+            color:#edf4ff;">
 
-            <td style="padding:17px 15px;">
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                align-items:center;
+                flex-wrap:wrap;
+                gap:10px;
+                margin-bottom:15px;">
+
                 <span style="
-                    background:{gravidade_fundo};
-                    color:{gravidade_cor};
-                    padding:6px 11px;
-                    border-radius:20px;
+                    color:#9db0c8;
                     font-size:11px;
                     font-weight:700;
-                    white-space:nowrap;">
-                    {escape(gravidade)}
+                    letter-spacing:1px;">
+                    ALERTA #{int(item['ID']):03d}
                 </span>
-            </td>
 
-            <td style="
-                padding:17px 15px;
-                color:#aebfd2;
-                max-width:260px;
-                white-space:normal;
-                line-height:1.5;">
-                {observacao}
-            </td>
+                <span style="
+                    background:{fundo};
+                    color:{cor};
+                    border:1px solid {borda};
+                    padding:6px 11px;
+                    border-radius:20px;
+                    font-size:10px;
+                    font-weight:800;
+                    letter-spacing:.7px;">
+                    {escape(gravidade.upper())}
+                </span>
+            </div>
 
-            <td style="padding:17px 15px;">
+            <div style="
+                display:flex;
+                align-items:center;
+                gap:14px;
+                margin-bottom:15px;">
+
+                <div style="
+                    width:47px;
+                    height:47px;
+                    flex-shrink:0;
+                    display:flex;
+                    align-items:center;
+                    justify-content:center;
+                    background:{fundo};
+                    border-radius:12px;
+                    font-size:24px;">
+                    {icone_epi}
+                </div>
+
+                <div style="flex:1;min-width:0;">
+                    <div style="
+                        font-size:16px;
+                        font-weight:800;
+                        color:#f1f6ff;
+                        margin-bottom:5px;">
+                        {escape(epi.upper())} AUSENTE
+                    </div>
+
+                    <div style="
+                        color:#9db0c8;
+                        font-size:12px;">
+                        📍 {escape(str(item['Setor']))}
+                        &nbsp;&nbsp;•&nbsp;&nbsp;
+                        🕒 {escape(str(item['Horário']))}
+                    </div>
+                </div>
+            </div>
+
+            <div style="
+                background:#0c1929;
+                border:1px solid #263e59;
+                border-radius:9px;
+                padding:12px 14px;
+                margin-bottom:14px;">
+
+                <div style="
+                    color:#7dd3fc;
+                    font-size:9px;
+                    font-weight:800;
+                    letter-spacing:1.2px;
+                    margin-bottom:6px;">
+                    OBSERVAÇÃO DO REGISTRO
+                </div>
+
+                <div style="
+                    color:#c1cede;
+                    font-size:12px;
+                    line-height:1.6;
+                    overflow-wrap:anywhere;">
+                    {observacao_html}
+                </div>
+            </div>
+
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                align-items:center;
+                flex-wrap:wrap;
+                gap:10px;">
+
                 <span style="
                     background:{status_fundo};
                     color:{status_cor};
-                    padding:6px 11px;
-                    border-radius:20px;
-                    font-size:11px;
-                    font-weight:700;
-                    white-space:nowrap;">
+                    padding:7px 11px;
+                    border-radius:7px;
+                    font-size:10px;
+                    font-weight:800;">
                     {status_texto}
                 </span>
-            </td>
-        </tr>
+
+                <span style="
+                    color:{cor};
+                    font-size:10px;
+                    font-weight:800;
+                    letter-spacing:.7px;">
+                    {chamada if status == "Pendente" else "OCORRÊNCIA FINALIZADA"}
+                </span>
+            </div>
+        </div>
         """)
 
     html = """
     <div style="
-        background:#101e30;
-        border:1px solid #263e59;
-        border-radius:14px;
-        overflow-x:auto;
-        width:100%;">
-
-    <table style="
         width:100%;
-        min-width:950px;
-        border-collapse:collapse;
-        color:#e5efff;
-        font-family:Inter,Arial,sans-serif;
-        font-size:12px;">
+        font-family:Inter,Arial,sans-serif;">
+    """ + "".join(cartoes) + "</div>"
 
-    <thead>
-    <tr style="
-        background:#172b41;
-        color:#7dd3fc;
-        font-size:10px;
-        letter-spacing:1px;">
-        <th style="padding:16px 15px;text-align:left;">HORÁRIO</th>
-        <th style="padding:16px 15px;text-align:left;">SETOR</th>
-        <th style="padding:16px 15px;text-align:left;">EPI AUSENTE</th>
-        <th style="padding:16px 15px;text-align:left;">GRAVIDADE</th>
-        <th style="padding:16px 15px;text-align:left;">OBSERVAÇÃO</th>
-        <th style="padding:16px 15px;text-align:left;">STATUS</th>
-    </tr>
-    </thead>
-
-    <tbody>
-    """ + "".join(linhas) + """
-    </tbody>
-    </table>
-    </div>
-    """
-
-    altura = min(560, 65 + len(dados) * 68)
+    altura = min(1500, max(180, len(dados) * 280 + 10))
 
     components.html(
         html,
@@ -574,7 +617,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.6.2")
+    st.caption("Versão 0.6.3")
 
 
 # =====================================
@@ -637,9 +680,7 @@ if pagina == "Visão geral":
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{titulo}</div>
-                <div class="metric-value" style="color:{cor};">
-                    {valor}
-                </div>
+                <div class="metric-value" style="color:{cor};">{valor}</div>
                 <div class="metric-note">{nota}</div>
             </div>
             """, unsafe_allow_html=True)
@@ -748,7 +789,11 @@ elif pagina == "Monitoramento":
 
 elif pagina == "Ocorrências":
 
-    st.markdown("### Central de alertas")
+    st.markdown("### MONITOR DE SEGURANÇA")
+    st.markdown(
+        '<p class="section-description">YourSAFEF • Gestão de ocorrências e acompanhamento operacional.</p>',
+        unsafe_allow_html=True
+    )
 
     alertas = st.session_state.alertas
 
@@ -763,7 +808,7 @@ elif pagina == "Ocorrências":
         ]
     )
 
-    # INDICADORES
+    # INDICADORES OPERACIONAIS
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -780,9 +825,7 @@ elif pagina == "Ocorrências":
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{titulo}</div>
-                <div class="metric-value" style="color:{cor};">
-                    {valor}
-                </div>
+                <div class="metric-value" style="color:{cor};">{valor}</div>
                 <div class="metric-note">Dados da sessão</div>
             </div>
             """, unsafe_allow_html=True)
@@ -919,9 +962,9 @@ elif pagina == "Ocorrências":
 
     st.markdown("---")
 
-    # REGISTROS
+    # CARTÕES DE ALERTAS
 
-    st.markdown("### Registros de segurança")
+    st.markdown("### OCORRÊNCIAS RECENTES")
 
     st.caption(
         f"Exibindo {len(dados_filtrados)} de {total} alerta(s) cadastrado(s)."
@@ -1066,7 +1109,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.6.2")
+    st.markdown("**Versão:** 0.6.3")
 
 
 # =====================================
@@ -1081,6 +1124,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.6.2
+    • Versão 0.6.3
 </div>
 """, unsafe_allow_html=True)
