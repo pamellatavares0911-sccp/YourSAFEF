@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 from datetime import datetime
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.6.0
+# YOURSAFEF - VERSÃO 0.6.1
 # =====================================
 
 st.set_page_config(
@@ -186,6 +186,76 @@ hr {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+# =====================================
+# FUNÇÃO DE GRÁFICO HORIZONTAL ESTÁTICO
+# =====================================
+
+def mostrar_grafico_horizontal(dados, cores=None):
+
+    if dados.empty:
+        st.info("Não existem dados para exibir.")
+        return
+
+    maior_valor = max(dados.values()) if max(dados.values()) > 0 else 1
+
+    if cores is None:
+        cores = ["#38bdf8"] * len(dados)
+
+    linhas = []
+
+    for (rotulo, valor), cor in zip(dados.items(), cores):
+
+        percentual = (valor / maior_valor) * 100
+
+        linhas.append(f"""
+        <div style="margin-bottom:17px;">
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                align-items:center;
+                margin-bottom:7px;
+                font-size:12px;
+                color:#cbd8e8;">
+                <span>{escape(str(rotulo))}</span>
+                <strong style="color:#f1f6ff;">{valor}</strong>
+            </div>
+
+            <div style="
+                width:100%;
+                height:8px;
+                background:#20344a;
+                border-radius:10px;
+                overflow:hidden;">
+                <div style="
+                    width:{percentual:.1f}%;
+                    height:8px;
+                    background:{cor};
+                    border-radius:10px;">
+                </div>
+            </div>
+        </div>
+        """)
+
+    html = """
+    <div style="
+        background:#101e30;
+        border:1px solid #263e59;
+        border-radius:12px;
+        padding:20px 22px 5px 22px;
+        font-family:Inter,Arial,sans-serif;">
+    """ + "".join(linhas) + """
+    </div>
+    """
+
+    altura = max(105, len(dados) * 55 + 35)
+
+    components.html(
+        html,
+        height=altura,
+        scrolling=False
+    )
 
 
 # =====================================
@@ -413,7 +483,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("🟡 Modo demonstração")
-    st.caption("Versão 0.6.0")
+    st.caption("Versão 0.6.1")
 
 
 # =====================================
@@ -441,7 +511,7 @@ st.markdown(
 
 
 # =====================================
-# VISÃO GERAL - INDICADORES DINÂMICOS
+# VISÃO GERAL
 # =====================================
 
 if pagina == "Visão geral":
@@ -449,14 +519,8 @@ if pagina == "Visão geral":
     alertas = st.session_state.alertas
 
     total_alertas = len(alertas)
-
-    total_pendentes = len(
-        alertas[alertas["Status"] == "Pendente"]
-    )
-
-    total_resolvidos = len(
-        alertas[alertas["Status"] == "Resolvido"]
-    )
+    total_pendentes = len(alertas[alertas["Status"] == "Pendente"])
+    total_resolvidos = len(alertas[alertas["Status"] == "Resolvido"])
 
     total_criticos = len(
         alertas[
@@ -470,35 +534,13 @@ if pagina == "Visão geral":
     colunas = st.columns(4)
 
     indicadores = [
-        (
-            "TOTAL DE ALERTAS",
-            total_alertas,
-            "Registros cadastrados",
-            "#7dd3fc"
-        ),
-        (
-            "PENDENTES",
-            total_pendentes,
-            "Aguardando resolução",
-            "#fda4af"
-        ),
-        (
-            "RESOLVIDOS",
-            total_resolvidos,
-            "Ocorrências finalizadas",
-            "#6ee7b7"
-        ),
-        (
-            "CRÍTICOS",
-            total_criticos,
-            "Alertas críticos pendentes",
-            "#fdba74"
-        )
+        ("TOTAL DE ALERTAS", total_alertas, "Registros cadastrados", "#7dd3fc"),
+        ("PENDENTES", total_pendentes, "Aguardando resolução", "#fda4af"),
+        ("RESOLVIDOS", total_resolvidos, "Ocorrências finalizadas", "#6ee7b7"),
+        ("CRÍTICOS", total_criticos, "Alertas críticos pendentes", "#fdba74")
     ]
 
-    for coluna, (titulo, valor, nota, cor) in zip(
-        colunas, indicadores
-    ):
+    for coluna, (titulo, valor, nota, cor) in zip(colunas, indicadores):
 
         with coluna:
             st.markdown(f"""
@@ -513,9 +555,7 @@ if pagina == "Visão geral":
 
     st.markdown("")
 
-    # =================================
-    # GRÁFICO DE GRAVIDADE
-    # =================================
+    # GRÁFICO HORIZONTAL DE GRAVIDADE
 
     st.markdown("### Distribuição de alertas por gravidade")
 
@@ -528,7 +568,10 @@ if pagina == "Visão geral":
     )
 
     if total_alertas > 0:
-        st.bar_chart(distribuicao)
+        mostrar_grafico_horizontal(
+            distribuicao,
+            ["#fb7185", "#f59e0b", "#38bdf8"]
+        )
     else:
         st.info("Ainda não existem alertas cadastrados.")
 
@@ -624,6 +667,7 @@ elif pagina == "Ocorrências":
     total = len(alertas)
     pendentes = len(alertas[alertas["Status"] == "Pendente"])
     resolvidos = len(alertas[alertas["Status"] == "Resolvido"])
+
     criticos = len(
         alertas[
             (alertas["Gravidade"] == "Crítica") &
@@ -655,9 +699,7 @@ elif pagina == "Ocorrências":
 
     st.markdown("---")
 
-    # =================================
     # CADASTRAR NOVO ALERTA
-    # =================================
 
     st.markdown("### ＋ Registrar novo alerta")
 
@@ -793,10 +835,12 @@ elif pagina == "Ocorrências":
         opcoes = {}
 
         for _, item in pendentes_df.iterrows():
+
             descricao = (
                 f"Alerta #{item['ID']} — {item['Setor']} — "
                 f"{item['EPI ausente']} — {item['Horário']}"
             )
+
             opcoes[descricao] = item["ID"]
 
         selecionado = st.selectbox(
@@ -838,7 +882,16 @@ elif pagina == "Ocorrências":
 
     st.markdown("### Distribuição dos registros")
 
-    st.bar_chart(ocorrencias["Status"].value_counts())
+    distribuicao_status = (
+        ocorrencias["Status"]
+        .value_counts()
+        .reindex(["Alerta", "Seguro"], fill_value=0)
+    )
+
+    mostrar_grafico_horizontal(
+        distribuicao_status,
+        ["#fb7185", "#34d399"]
+    )
 
 
 # =====================================
@@ -895,7 +948,7 @@ elif pagina == "Sobre o projeto":
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.6.0")
+    st.markdown("**Versão:** 0.6.1")
 
 
 # =====================================
@@ -910,6 +963,6 @@ st.markdown("""
     color:#647e99;
     font-size:11px;">
     YourSAFEF • Sistema Inteligente de Monitoramento de EPIs
-    • Versão 0.6.0
+    • Versão 0.6.1
 </div>
 """, unsafe_allow_html=True)
