@@ -1,10 +1,12 @@
 
+
 import streamlit as st
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime
 
 # ==========================================
-# CONFIGURAÇÃO
+# YOURSAFEF 0.4.0
+# Sistema Inteligente de Monitoramento de EPIs
 # ==========================================
 
 st.set_page_config(
@@ -14,386 +16,337 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ==========================================
-# IDENTIDADE VISUAL
-# ==========================================
-
+# CORES E ESTILO
 st.markdown("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
 .stApp {
-    background: #0b1220;
-    color: #f1f5f9;
+    background: #080f1c;
+    color: #edf4ff;
 }
 
 [data-testid="stSidebar"] {
-    background: #111c2e;
-    border-right: 1px solid #263750;
+    background: #0d1929;
+    border-right: 1px solid #20344c;
 }
 
 [data-testid="stSidebar"] * {
-    color: #e2e8f0;
+    color: #dce8f7;
 }
 
 .block-container {
     padding-top: 2rem;
     padding-bottom: 2rem;
-    max-width: 1500px;
 }
 
-.hero {
-    background: linear-gradient(110deg, #142c47, #103b42);
-    border: 1px solid #28566a;
-    border-radius: 18px;
-    padding: 30px;
-    margin-bottom: 22px;
+h1, h2, h3 {
+    color: #f1f6ff !important;
 }
 
-.hero-label {
-    color: #55e1d1;
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 2px;
-}
-
-.hero h1 {
-    color: white;
-    font-size: 36px;
-    margin: 12px 0;
-}
-
-.hero p {
-    color: #cbd5e1;
-    margin-bottom: 0;
-}
-
-.demo {
-    background: #352b17;
-    border: 1px solid #a47a28;
-    color: #ffd77a;
-    padding: 13px 17px;
-    border-radius: 10px;
-    margin-bottom: 25px;
-    font-size: 13px;
-}
-
-.metric {
-    background: #152238;
-    border: 1px solid #2a405e;
+.metric-card {
+    background: linear-gradient(145deg, #14263b, #101c2d);
+    border: 1px solid #263e59;
     border-radius: 14px;
-    padding: 20px;
+    padding: 19px;
     min-height: 125px;
 }
 
 .metric-label {
-    color: #a9bfd9;
+    color: #91a8c3;
     font-size: 13px;
-}
-
-.metric-value {
-    color: white;
-    font-size: 30px;
-    font-weight: 700;
-    margin-top: 9px;
-}
-
-.metric-detail {
-    color: #65d9cc;
-    font-size: 11px;
-    margin-top: 5px;
-}
-
-.section-title {
-    color: #f8fafc;
-    font-size: 21px;
-    font-weight: 700;
-    margin-top: 30px;
-    margin-bottom: 5px;
-}
-
-.section-subtitle {
-    color: #94a3b8;
-    font-size: 12px;
-    margin-bottom: 18px;
-}
-
-.info-card {
-    background: #152238;
-    border: 1px solid #2a405e;
-    border-radius: 14px;
-    padding: 20px;
     margin-bottom: 12px;
 }
 
-.status-pending {
-    background: #352b17;
-    border: 1px solid #a47a28;
-    color: #ffd77a;
-    padding: 12px;
+.metric-value {
+    font-size: 30px;
+    font-weight: 800;
+    color: #f2f7ff;
+}
+
+.metric-note {
+    font-size: 12px;
+    color: #7dd3fc;
+    margin-top: 5px;
+}
+
+.panel {
+    background: #101e30;
+    border: 1px solid #263e59;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+
+.panel-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #edf5ff;
+    margin-bottom: 15px;
+}
+
+.camera-screen {
+    background:
+        radial-gradient(ellipse at center, #263d50 0%, #101e2e 65%, #091321 100%);
+    border: 1px solid #31516d;
+    border-radius: 12px;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 25px;
+}
+
+.camera-icon {
+    font-size: 55px;
+    margin-bottom: 12px;
+}
+
+.camera-main {
+    color: #e5f2ff;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.camera-sub {
+    color: #91a8c3;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.status-ok {
+    background: #103a30;
+    color: #6ee7b7;
+    border: 1px solid #1c7559;
     border-radius: 9px;
+    padding: 15px;
+    font-weight: 700;
 }
 
-.status-safe {
-    color: #65d9cc;
-    font-weight: bold;
+.status-alert {
+    background: #401e29;
+    color: #fda4af;
+    border: 1px solid #8d3448;
+    border-radius: 9px;
+    padding: 15px;
+    font-weight: 700;
 }
 
-.small-text {
-    color: #94a3b8;
+.small-muted {
+    color: #91a8c3;
     font-size: 12px;
 }
 
 div[data-testid="stDataFrame"] {
-    border: 1px solid #2a405e;
+    border: 1px solid #263e59;
     border-radius: 10px;
 }
 
-h1, h2, h3 {
-    color: #f8fafc !important;
+.stButton button {
+    background: #087eaa;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.stButton button:hover {
+    background: #0b9bcf;
+    color: white;
+    border: none;
+}
+
+hr {
+    border-color: #263e59;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ==========================================
-# DADOS ILUSTRATIVOS
-# ==========================================
-
-agora = datetime.now()
-
+# DADOS DEMONSTRATIVOS
 ocorrencias = pd.DataFrame([
-    {
-        "Horário": (agora - timedelta(minutes=5)).strftime("%d/%m/%Y %H:%M"),
-        "Ocorrência": "Capacete ausente",
-        "EPI": "Capacete",
-        "Status": "Alerta"
-    },
-    {
-        "Horário": (agora - timedelta(minutes=15)).strftime("%d/%m/%Y %H:%M"),
-        "Ocorrência": "Colete detectado",
-        "EPI": "Colete",
-        "Status": "Seguro"
-    },
-    {
-        "Horário": (agora - timedelta(minutes=25)).strftime("%d/%m/%Y %H:%M"),
-        "Ocorrência": "Capacete detectado",
-        "EPI": "Capacete",
-        "Status": "Seguro"
-    },
-    {
-        "Horário": (agora - timedelta(minutes=35)).strftime("%d/%m/%Y %H:%M"),
-        "Ocorrência": "Colete ausente",
-        "EPI": "Colete",
-        "Status": "Alerta"
-    },
-    {
-        "Horário": (agora - timedelta(minutes=45)).strftime("%d/%m/%Y %H:%M"),
-        "Ocorrência": "Capacete detectado",
-        "EPI": "Capacete",
-        "Status": "Seguro"
-    }
+    {"Horário": "14:32:08", "Área": "Setor A", "Ocorrência": "Capacete ausente", "Status": "Alerta"},
+    {"Horário": "14:28:41", "Área": "Setor B", "Ocorrência": "Colete ausente", "Status": "Alerta"},
+    {"Horário": "14:15:20", "Área": "Setor A", "Ocorrência": "EPIs identificados", "Status": "Seguro"},
+    {"Horário": "13:58:12", "Área": "Setor C", "Ocorrência": "EPIs identificados", "Status": "Seguro"},
+    {"Horário": "13:42:55", "Área": "Setor B", "Ocorrência": "Capacete ausente", "Status": "Alerta"},
 ])
 
-# ==========================================
-# MENU LATERAL
-# ==========================================
-
+# SIDEBAR
 with st.sidebar:
-    st.markdown("## 🛡️ YourSAFEF")
+    st.markdown("# 🛡️ YourSAFEF")
     st.caption("SEGURANÇA INTELIGENTE")
-    st.divider()
+    st.markdown("---")
 
     pagina = st.radio(
-        "MENU PRINCIPAL",
-        [
-            "Visão geral",
-            "Monitoramento",
-            "Ocorrências",
-            "Sobre o projeto"
-        ]
+        "NAVEGAÇÃO",
+        ["Visão geral", "Monitoramento", "Ocorrências", "Sobre o projeto"],
+        label_visibility="visible"
     )
 
-    st.divider()
+    st.markdown("---")
+    st.markdown("**SISTEMA**")
+    st.markdown("🟡 Modo de demonstração")
+    st.caption("Versão 0.4.0")
+    st.markdown("---")
+    st.caption("YourSAFEF © 2026")
 
-    st.markdown("### STATUS DO PROJETO")
-    st.success("Protótipo em desenvolvimento")
-    st.caption("Versão 0.3.0")
-    st.caption("Integração com câmera e IA pendente.")
-
-# ==========================================
 # CABEÇALHO
-# ==========================================
-
 st.markdown("""
-<div class="hero">
-    <div class="hero-label">PLATAFORMA DE SEGURANÇA OCUPACIONAL</div>
-    <h1>🛡️ YourSAFEF</h1>
-    <p>Monitoramento inteligente do uso de equipamentos de proteção individual.</p>
+<div style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+        <div style="color:#65c8ef; font-size:12px; font-weight:700; letter-spacing:2px;">
+            INDUSTRIAL SAFETY INTELLIGENCE
+        </div>
+        <h1 style="margin:5px 0 0 0;">Painel de Segurança</h1>
+        <p style="color:#91a8c3; margin-top:5px;">
+            Monitoramento inteligente de equipamentos de proteção individual
+        </p>
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div class="demo">
-    ⚠️ <b>MODO DEMONSTRAÇÃO</b> — Os registros e indicadores apresentados
-    são ilustrativos. A câmera e os modelos de inteligência artificial
-    ainda não estão conectados.
-</div>
-""", unsafe_allow_html=True)
-
-# ==========================================
-# VISÃO GERAL
-# ==========================================
+st.markdown("")
 
 if pagina == "Visão geral":
 
-    st.markdown("## Painel geral")
-    st.markdown(
-        '<div class="section-subtitle">Resumo ilustrativo dos indicadores de segurança.</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("### Indicadores operacionais")
 
-    col1, col2, col3, col4 = st.columns(4)
+    c1, c2, c3, c4 = st.columns(4)
 
     indicadores = [
-        (col1, "PESSOAS MONITORADAS", "—", "Aguardando câmera"),
-        (col2, "EPIs IDENTIFICADOS", "—", "Aguardando modelos YOLO"),
-        (col3, "OCORRÊNCIAS", "2", "Registros ilustrativos"),
-        (col4, "STATUS DO SISTEMA", "Em testes", "Protótipo em desenvolvimento")
+        (c1, "TRABALHADORES MONITORADOS", "08", "Monitoramento ilustrativo"),
+        (c2, "EPIs IDENTIFICADOS", "92%", "Taxa demonstrativa"),
+        (c3, "OCORRÊNCIAS", "03", "Registros ilustrativos"),
+        (c4, "STATUS DO SISTEMA", "ATIVO", "Interface em demonstração"),
     ]
 
-    for coluna, titulo, valor, detalhe in indicadores:
+    for coluna, titulo, valor, nota in indicadores:
         with coluna:
             st.markdown(f"""
-            <div class="metric">
+            <div class="metric-card">
                 <div class="metric-label">{titulo}</div>
                 <div class="metric-value">{valor}</div>
-                <div class="metric-detail">{detalhe}</div>
+                <div class="metric-note">{nota}</div>
             </div>
             """, unsafe_allow_html=True)
 
-    st.markdown('<div class="section-title">Monitoramento de EPIs</div>',
-                unsafe_allow_html=True)
-    st.markdown(
-        '<div class="section-subtitle">Equipamentos previstos para identificação pelo sistema.</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("")
+    esquerda, direita = st.columns([1.65, 1])
 
-    c1, c2 = st.columns(2)
+    with esquerda:
+        st.markdown('<div class="panel-title">Monitoramento visual</div>',
+                    unsafe_allow_html=True)
 
-    with c1:
         st.markdown("""
-        <div class="info-card">
-            <h3>🪖 Capacete de segurança</h3>
-            <p class="small-text">Identificação de capacete presente ou ausente.</p>
-            <div class="status-pending">⏳ Modelo de IA aguardando integração</div>
+        <div class="camera-screen">
+            <div class="camera-icon">📹</div>
+            <div class="camera-main">ÁREA DE MONITORAMENTO</div>
+            <div class="camera-sub">
+                Visualização ilustrativa do ambiente industrial
+            </div>
+            <div style="margin-top:22px; color:#67d6ff; font-size:12px;">
+                ● AGUARDANDO CONEXÃO COM A CÂMERA
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
-    with c2:
+        st.caption("Pré-visualização demonstrativa. Captura de vídeo ainda não conectada.")
+
+    with direita:
+        st.markdown('<div class="panel-title">Verificação de EPIs</div>',
+                    unsafe_allow_html=True)
+
         st.markdown("""
-        <div class="info-card">
-            <h3>🦺 Colete refletivo</h3>
-            <p class="small-text">Identificação de colete presente ou ausente.</p>
-            <div class="status-pending">⏳ Modelo de IA aguardando integração</div>
+        <div class="status-ok">
+            🟢 CAPACETE<br>
+            <span style="font-size:12px; font-weight:400;">
+            Status demonstrativo: identificado
+            </span>
+        </div>
+        <br>
+        <div class="status-alert">
+            🔴 COLETE REFLETIVO<br>
+            <span style="font-size:12px; font-weight:400;">
+            Status demonstrativo: ausência detectada
+            </span>
         </div>
         """, unsafe_allow_html=True)
 
-    st.markdown('<div class="section-title">Atividade recente</div>',
-                unsafe_allow_html=True)
+        st.markdown("<br>", unsafe_allow_html=True)
+
+        st.markdown("""
+        <div class="panel">
+            <div class="panel-title">Central de alertas</div>
+            <div style="color:#fda4af; font-size:14px; font-weight:700;">
+                ⚠ Atenção: ocorrência ilustrativa
+            </div>
+            <div class="small-muted">
+                Exemplo de identificação de EPI ausente.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+    st.markdown("### Histórico recente de ocorrências")
 
     st.dataframe(
-        ocorrencias,
+        ocorrencias.head(4),
         use_container_width=True,
         hide_index=True
     )
 
-    st.markdown('<div class="section-title">Análise de ocorrências</div>',
-                unsafe_allow_html=True)
-
-    graf1, graf2 = st.columns(2)
-
-    with graf1:
-        st.markdown("#### Ocorrências por equipamento")
-        st.bar_chart(
-            pd.DataFrame({
-                "Ocorrências": [1, 1]
-            }, index=["Capacete", "Colete"])
-        )
-
-    with graf2:
-        st.markdown("#### Distribuição dos registros")
-        st.bar_chart(
-            pd.DataFrame({
-                "Registros": [3, 2]
-            }, index=["Seguro", "Alerta"])
-        )
-
-    st.caption("Gráficos baseados exclusivamente nos dados ilustrativos desta demonstração.")
-
-# ==========================================
-# MONITORAMENTO
-# ==========================================
+    st.caption("Os indicadores e registros desta versão são exclusivamente demonstrativos.")
 
 elif pagina == "Monitoramento":
 
-    st.markdown("## Central de monitoramento")
-    st.caption("Área destinada ao acompanhamento dos EPIs identificados pela inteligência artificial.")
+    st.markdown("### Central de monitoramento")
 
     st.markdown("""
-    <div class="info-card">
-        <h3>📹 Captura de imagem</h3>
-        <div class="status-pending">
-            ⏳ Câmera ainda não conectada
+    <div class="camera-screen" style="min-height:380px;">
+        <div class="camera-icon">📹</div>
+        <div class="camera-main">MONITORAMENTO DE AMBIENTE INDUSTRIAL</div>
+        <div class="camera-sub">
+            Área reservada para a transmissão da câmera e análise por inteligência artificial.
         </div>
-        <p class="small-text">
-            A captura em tempo real será integrada posteriormente.
-        </p>
+        <div style="margin-top:25px; color:#67d6ff; font-size:12px;">
+            ● CÂMERA NÃO CONECTADA
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
-    c1, c2 = st.columns(2)
+    st.markdown("")
+    a, b = st.columns(2)
 
-    with c1:
-        st.markdown("""
-        <div class="info-card">
-            <h3>🪖 Detecção de capacete</h3>
-            <p class="small-text">Modelo YOLO para identificação de capacete e ausência de capacete.</p>
-            <div class="status-pending">Aguardando integração</div>
-        </div>
-        """, unsafe_allow_html=True)
+    with a:
+        st.markdown('<div class="status-ok">🟢 Capacete — aguardando análise real</div>',
+                    unsafe_allow_html=True)
 
-    with c2:
-        st.markdown("""
-        <div class="info-card">
-            <h3>🦺 Detecção de colete</h3>
-            <p class="small-text">Modelo YOLO para identificação de colete e ausência de colete.</p>
-            <div class="status-pending">Aguardando integração</div>
-        </div>
-        """, unsafe_allow_html=True)
+    with b:
+        st.markdown('<div class="status-ok">🟢 Colete — aguardando análise real</div>',
+                    unsafe_allow_html=True)
 
-    st.markdown("### Fluxo de funcionamento previsto")
-
-    st.info(
-        "Câmera → Processamento de imagem → Inteligência artificial "
-        "→ Identificação dos EPIs → Registro de ocorrência → Alerta de segurança."
-    )
-
-# ==========================================
-# OCORRÊNCIAS
-# ==========================================
+    st.info("A integração com a câmera e os modelos de visão computacional será realizada na próxima etapa.")
 
 elif pagina == "Ocorrências":
 
-    st.markdown("## Histórico de ocorrências")
-    st.caption("Consulta dos registros ilustrativos do protótipo.")
+    st.markdown("### Registro de ocorrências")
+    st.markdown("Consulte os registros demonstrativos de identificação de EPIs.")
 
     filtro = st.selectbox(
-        "Filtrar por status",
+        "Filtrar registros",
         ["Todas", "Alerta", "Seguro"]
     )
 
-    if filtro == "Todas":
-        dados = ocorrencias
-    else:
-        dados = ocorrencias[ocorrencias["Status"] == filtro]
+    dados = ocorrencias.copy()
+
+    if filtro != "Todas":
+        dados = dados[dados["Status"] == filtro]
 
     st.dataframe(
         dados,
@@ -401,81 +354,63 @@ elif pagina == "Ocorrências":
         hide_index=True
     )
 
-    st.markdown("### Resumo")
+    st.caption("Histórico fictício para demonstração da interface.")
+
+    st.markdown("---")
+    st.markdown("### Distribuição dos registros")
+
+    quantidade = ocorrencias["Status"].value_counts()
+
+    st.bar_chart(quantidade)
+
+elif pagina == "Sobre o projeto":
+
+    st.markdown("### Sobre o YourSAFEF")
+
+    st.markdown("""
+    <div class="panel">
+        <h2 style="color:#67d6ff !important;">🛡️ YourSAFEF</h2>
+        <p style="font-size:16px; color:#dce8f7;">
+        Sistema inteligente de monitoramento de Equipamentos de Proteção Individual.
+        </p>
+        <p style="color:#91a8c3;">
+        O projeto utiliza visão computacional e inteligência artificial para auxiliar
+        na identificação do uso de capacetes e coletes refletivos em ambientes industriais.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### Objetivos")
 
     c1, c2 = st.columns(2)
 
     with c1:
-        st.metric("Alertas ilustrativos", 2)
+        st.markdown("""
+        **🎯 Identificação de EPIs**
+
+        - Reconhecimento de capacetes.
+        - Reconhecimento de coletes refletivos.
+        - Identificação de possíveis ausências.
+        """)
 
     with c2:
-        st.metric("Registros seguros ilustrativos", 3)
+        st.markdown("""
+        **⚙️ Monitoramento e alertas**
 
-    st.caption("Os dados exibidos não representam eventos reais.")
+        - Exibição de informações em painel.
+        - Registro de ocorrências.
+        - Notificações de segurança.
+        """)
 
-# ==========================================
-# SOBRE O PROJETO
-# ==========================================
+    st.markdown("---")
+    st.markdown("**Versão:** 0.4.0")
+    st.markdown("**Projeto:** YourSAFEF — Segurança Inteligente")
 
-elif pagina == "Sobre o projeto":
-
-    st.markdown("## Sobre o YourSAFEF")
-
-    st.markdown("""
-    O **YourSAFEF** é um projeto de tecnologia voltado à segurança
-    ocupacional, utilizando visão computacional e inteligência artificial
-    para auxiliar na identificação do uso de Equipamentos de Proteção
-    Individual (EPIs).
-    """)
-
-    st.markdown("### Objetivo")
-
-    st.write(
-        "Desenvolver um sistema capaz de identificar a utilização "
-        "de capacetes e coletes de segurança, contribuindo para "
-        "a prevenção de situações de risco no ambiente industrial."
-    )
-
-    st.markdown("### Tecnologias previstas")
-
-    tecnologias = [
-        ("Python", "Linguagem de programação"),
-        ("YOLO", "Detecção de objetos por inteligência artificial"),
-        ("OpenCV", "Processamento de imagens"),
-        ("Streamlit", "Interface da plataforma"),
-        ("Arduino", "Sinalização física de alertas"),
-        ("Telegram", "Envio de notificações de segurança")
-    ]
-
-    for nome, descricao in tecnologias:
-        st.markdown(f"- **{nome}:** {descricao}")
-
-    st.markdown("### Equipamentos monitorados")
-
-    st.markdown("""
-    - 🪖 Capacete de segurança
-    - 🦺 Colete refletivo
-    """)
-
-    st.markdown("### Desenvolvimento")
-
-    st.markdown("""
-    **YourSAFEF — Sistema inteligente de monitoramento de EPIs**
-
-    <span style="color:#55e1d1">Versão 0.3.0</span>
-
-    Protótipo em desenvolvimento.
-    """, unsafe_allow_html=True)
-
-# ==========================================
 # RODAPÉ
-# ==========================================
-
-st.divider()
-
+st.markdown("---")
 st.markdown(
-    "<div style='text-align:center;color:#718096;font-size:11px;'>"
-    "YourSAFEF © 2026 | Segurança inteligente e tecnologia industrial"
+    "<div style='text-align:center; color:#647e99; font-size:11px;'>"
+    "YourSAFEF • Sistema Inteligente de Monitoramento de EPIs • Versão 0.4.0"
     "</div>",
     unsafe_allow_html=True
 )
