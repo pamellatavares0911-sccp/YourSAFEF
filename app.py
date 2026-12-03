@@ -280,43 +280,104 @@ def mostrar_grafico_horizontal(dados, cores=None):
 
 
 # =====================================
-# DADOS DEMONSTRATIVOS
+# CONEXÃO COM SUPABASE E DADOS REAIS
 # =====================================
 
-ocorrencias = pd.DataFrame([
-    ["14:32:08", "Setor A", "Capacete ausente", "Alerta"],
-    ["14:28:41", "Setor B", "Colete ausente", "Alerta"],
-    ["14:15:20", "Setor A", "EPIs identificados", "Seguro"],
-    ["13:58:12", "Setor C", "EPIs identificados", "Seguro"],
-    ["13:42:55", "Setor B", "Capacete ausente", "Alerta"]
-], columns=["Horário", "Área", "Ocorrência", "Status"])
+from supabase import create_client
+from uuid import uuid4
+
+@st.cache_resource
+def conectar_supabase():
+    url = st.secrets["SUPABASE_URL"].rstrip("/")
+    chave = st.secrets["SUPABASE_SERVICE_KEY"]
+    return create_client(url, chave)
+
+try:
+    supabase = conectar_supabase()
+    resposta = (
+        supabase.table("ocorrencias")
+        .select("*")
+        .order("data_hora", desc=True)
+        .execute()
+    )
+    registros_banco = resposta.data or []
+except Exception:
+    supabase = None
+    registros_banco = []
+    st.error(
+        "Não foi possível conectar ao banco de dados. "
+        "Confira os Secrets do Streamlit e a conexão com o Supabase."
+    )
+
+colunas_alertas = [
+    "ID", "Horário", "Setor", "EPI ausente",
+    "Gravidade", "Status", "Observação"
+]
+
+if registros_banco:
+    dados_banco = pd.DataFrame(registros_banco)
+    datas = pd.to_datetime(
+        dados_banco["data_hora"], utc=True, errors="coerce"
+    ).dt.tz_convert("America/Sao_Paulo")
+    dados_banco["horario_formatado"] = datas.dt.strftime("%d/%m/%Y %H:%M:%S")
+    dados_banco["tipo_formatado"] = (
+        dados_banco["tipo_epi"].fillna("EPI não identificado").astype(str)
+    )
+
+    alertas = pd.DataFrame({
+        "ID": dados_banco["id"],
+        "Horário": dados_banco["horario_formatado"],
+        "Setor": dados_banco["area"].fillna("Não informado"),
+        "EPI ausente": dados_banco["tipo_formatado"],
+        "Gravidade": dados_banco["gravidade"].fillna("Média"),
+        "Status": dados_banco["status"].fillna("Pendente"),
+        "Observação": dados_banco["observacao"].fillna("")
+    })
+    alertas["ID"] = pd.to_numeric(alertas["ID"], errors="coerce").fillna(0).astype(int)
+
+    ocorrencias = pd.DataFrame({
+        "Horário": dados_banco["horario_formatado"],
+        "Área": dados_banco["area"].fillna("Não informado"),
+        "Ocorrência": dados_banco["tipo_formatado"],
+        "Status": dados_banco["status"].apply(
+            lambda valor: "Alerta" if str(valor).lower() == "pendente" else "Seguro"
+        )
+    })
+else:
+    alertas = pd.DataFrame(columns=colunas_alertas)
+    ocorrencias = pd.DataFrame(
+        columns=["Horário", "Área", "Ocorrência", "Status"]
+    )
+
+st.session_state.alertas = alertas.copy()
 
 
-# =====================================
-# CENTRAL DE ALERTAS - DADOS
-# =====================================
+def registrar_ocorrencia(tipo_epi, area, gravidade, observacao):
+    if supabase is None:
+        raise RuntimeError("O banco de dados não está conectado.")
 
-if "alertas" not in st.session_state:
+    registro = {
+        "tipo_epi": tipo_epi,
+        "data_hora": datetime.now().astimezone().isoformat(),
+        "area": area,
+        "gravidade": gravidade,
+        "status": "Pendente",
+        "observacao": observacao.strip(),
+        "origem": "Painel Streamlit",
+        "instante_video": 0,
+        "video": None,
+        "telegram_enviado": False,
+        "id_evento": f"painel_{uuid4().hex}"
+    }
+    supabase.table("ocorrencias").insert(registro).execute()
 
-    st.session_state.alertas = pd.DataFrame([
-        [1, "14:32:08", "Setor A", "Capacete", "Alta",
-         "Pendente", "Registro demonstrativo"],
-        [2, "14:28:41", "Setor B", "Colete refletivo", "Média",
-         "Pendente", "Registro demonstrativo"],
-        [3, "13:42:55", "Setor B", "Capacete", "Crítica",
-         "Pendente", "Registro demonstrativo"]
-    ], columns=[
-        "ID", "Horário", "Setor", "EPI ausente",
-        "Gravidade", "Status", "Observação"
-    ])
 
-elif "Observação" not in st.session_state.alertas.columns:
-
-    st.session_state.alertas["Observação"] = ""
-
-st.session_state.alertas["Observação"] = (
-    st.session_state.alertas["Observação"].fillna("")
-)
+def resolver_ocorrencia(ocorrencia_id):
+    if supabase is None:
+        raise RuntimeError("O banco de dados não está conectado.")
+    supabase.table("ocorrencias").update(
+        {"status": "Resolvido"}
+    ).eq("id", int(ocorrencia_id)).execute()
 
 
 # =====================================
@@ -616,7 +677,7 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.markdown("🟡 Modo demonstração")
+    st.markdown("🟢 Banco de dados conectado" if supabase is not None else "🔴 Banco desconectado")
     st.caption("Versão 0.6.3")
 
 
@@ -778,8 +839,8 @@ elif pagina == "Monitoramento":
     """, unsafe_allow_html=True)
 
     st.info(
-        "A integração com a câmera e os modelos de visão computacional "
-        "será realizada na próxima etapa."
+        "A câmera e a análise por inteligência artificial ainda não estão conectadas diretamente a esta página. "
+        "Os registros de ocorrências são carregados do Supabase."
     )
 
 
@@ -876,34 +937,12 @@ elif pagina == "Ocorrências":
 
         if cadastrar:
 
-            novo_id = (
-                int(st.session_state.alertas["ID"].max()) + 1
-                if not st.session_state.alertas.empty
-                else 1
-            )
-
-            novo_horario = datetime.now().strftime("%H:%M:%S")
-
-            novo_registro = pd.DataFrame([[
-                novo_id,
-                novo_horario,
-                novo_setor,
-                novo_epi,
-                nova_gravidade,
-                "Pendente",
-                observacao.strip()
-            ]], columns=[
-                "ID", "Horário", "Setor", "EPI ausente",
-                "Gravidade", "Status", "Observação"
-            ])
-
-            st.session_state.alertas = pd.concat(
-                [st.session_state.alertas, novo_registro],
-                ignore_index=True
-            )
-
-            st.session_state["ultimo_alerta_cadastrado"] = novo_id
-            st.rerun()
+            try:
+                registrar_ocorrencia(novo_epi, novo_setor, nova_gravidade, observacao)
+                st.session_state["ultimo_alerta_cadastrado"] = novo_epi
+                st.rerun()
+            except Exception as erro:
+                st.error(f"Não foi possível salvar a ocorrência: {erro}")
 
     if "ultimo_alerta_cadastrado" in st.session_state:
 
@@ -1009,14 +1048,12 @@ elif pagina == "Ocorrências":
 
             alerta_id = opcoes[selecionado]
 
-            st.session_state.alertas.loc[
-                st.session_state.alertas["ID"] == alerta_id,
-                "Status"
-            ] = "Resolvido"
-
-            st.session_state.pop("ultimo_alerta_cadastrado", None)
-
-            st.rerun()
+            try:
+                resolver_ocorrencia(alerta_id)
+                st.session_state.pop("ultimo_alerta_cadastrado", None)
+                st.rerun()
+            except Exception as erro:
+                st.error(f"Não foi possível atualizar a ocorrência: {erro}")
 
     else:
         st.success("Todos os alertas foram resolvidos!")
