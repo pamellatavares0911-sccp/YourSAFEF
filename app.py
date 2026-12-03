@@ -365,7 +365,7 @@ def registrar_ocorrencia(tipo_epi, area, gravidade, observacao):
         "observacao": observacao.strip(),
         "origem": "Painel Streamlit",
         "instante_video": 0,
-        "video": None,
+        "video": "Registro manual pelo painel",
         "telegram_enviado": False,
         "id_evento": f"painel_{uuid4().hex}"
     }
