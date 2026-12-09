@@ -16,8 +16,9 @@ from ultralytics import YOLO
 import streamlit.components.v1 as components
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.7.0
+# YOURSAFEF - VERSÃO 0.7.1
 # Webcam ao vivo + detecção YOLO
+# Correção de interpretação das classes
 # =====================================
 
 st.set_page_config(
@@ -73,22 +74,63 @@ def carregar_modelos_yolo():
     caminho_colete = "/tmp/yoursafef_colete.pt"
 
     if not os.path.isfile(caminho_capacete):
-        resultado = gdown.download(id=id_capacete, output=caminho_capacete, quiet=False)
+        resultado = gdown.download(
+            id=id_capacete, output=caminho_capacete, quiet=False
+        )
         if not resultado or not os.path.isfile(caminho_capacete):
-            raise RuntimeError("Falha ao baixar o modelo de capacete do Google Drive.")
+            raise RuntimeError(
+                "Falha ao baixar o modelo de capacete do Google Drive."
+            )
 
     if not os.path.isfile(caminho_colete):
-        resultado = gdown.download(id=id_colete, output=caminho_colete, quiet=False)
+        resultado = gdown.download(
+            id=id_colete, output=caminho_colete, quiet=False
+        )
         if not resultado or not os.path.isfile(caminho_colete):
-            raise RuntimeError("Falha ao baixar o modelo de colete do Google Drive.")
+            raise RuntimeError(
+                "Falha ao baixar o modelo de colete do Google Drive."
+            )
 
     return YOLO(caminho_capacete), YOLO(caminho_colete)
 
 
 def nome_classe(modelo, classe):
+    """Retorna o nome da classe normalizado, sem alterar seu significado."""
     nomes = modelo.names
     nome = nomes.get(classe, str(classe)) if isinstance(nomes, dict) else nomes[classe]
-    return re.sub(r"[_-]+", " ", str(nome)).strip().lower()
+    nome = str(nome).strip().lower()
+    nome = nome.replace("_", " ").replace("-", " ")
+    return " ".join(nome.split())
+
+
+def identificar_status(nome, tipo):
+    """
+    Só classifica nomes conhecidos.
+    Classes desconhecidas são ignoradas para evitar tratá-las automaticamente
+    como EPI presente.
+    """
+    if tipo == "capacete":
+        ausentes = {
+            "no helmet", "no capacete", "sem capacete",
+            "helmet absent", "without helmet"
+        }
+        presentes = {
+            "helmet", "capacete", "hard hat"
+        }
+    else:
+        ausentes = {
+            "no vest", "no colete", "sem colete",
+            "vest absent", "without vest"
+        }
+        presentes = {
+            "vest", "colete", "reflective vest"
+        }
+
+    if nome in ausentes:
+        return "ausente"
+    if nome in presentes:
+        return "presente"
+    return None
 
 
 class ProcessadorYourSAFEF:
@@ -100,36 +142,40 @@ class ProcessadorYourSAFEF:
     def recv(self, frame):
         imagem = frame.to_ndarray(format="bgr24")
 
-        # O lock evita chamadas simultâneas aos modelos compartilhados.
         with self.lock:
-            for modelo, tipo in (
+            modelos = (
                 (self.modelo_capacete, "capacete"),
                 (self.modelo_colete, "colete")
-            ):
+            )
+
+            for modelo, tipo in modelos:
                 resultado = modelo.predict(
-                    imagem, conf=0.25, imgsz=640, verbose=False
+                    imagem,
+                    conf=0.50,
+                    imgsz=640,
+                    verbose=False
                 )[0]
 
                 for caixa in resultado.boxes:
                     classe = int(caixa.cls[0].item())
                     confianca = float(caixa.conf[0].item())
                     nome = nome_classe(modelo, classe)
+                    status = identificar_status(nome, tipo)
 
-                    ausente = (
-                        nome in ("no helmet", "no capacete")
-                        if tipo == "capacete"
-                        else nome in ("no vest", "no colete")
-                    )
+                    # Não desenha nem rotula classes desconhecidas.
+                    if status is None:
+                        continue
+
+                    ausente = status == "ausente"
+                    if tipo == "capacete":
+                        texto = "SEM CAPACETE" if ausente else "CAPACETE"
+                    else:
+                        texto = "SEM COLETE" if ausente else "COLETE"
 
                     x1, y1, x2, y2 = map(
                         int, caixa.xyxy[0].tolist()
                     )
                     cor = (0, 0, 255) if ausente else (60, 200, 120)
-
-                    if tipo == "capacete":
-                        texto = "SEM CAPACETE" if ausente else "CAPACETE"
-                    else:
-                        texto = "SEM COLETE" if ausente else "COLETE"
 
                     cv2.rectangle(imagem, (x1, y1), (x2, y2), cor, 2)
                     cv2.putText(
@@ -157,6 +203,7 @@ def conectar_supabase():
         st.secrets["SUPABASE_SERVICE_KEY"]
     )
 
+
 try:
     supabase = conectar_supabase()
     resposta = (
@@ -166,10 +213,13 @@ try:
         .execute()
     )
     registros_banco = resposta.data or []
-except Exception as erro:
+except Exception:
     supabase = None
     registros_banco = []
-    st.error("Não foi possível conectar ao Supabase. Confira os Secrets e a tabela ocorrencias.")
+    st.error(
+        "Não foi possível conectar ao Supabase. "
+        "Confira os Secrets e a tabela ocorrencias."
+    )
 
 colunas_alertas = [
     "ID", "Horário", "Setor", "EPI ausente",
@@ -181,7 +231,9 @@ if registros_banco:
     datas = pd.to_datetime(
         dados_banco["data_hora"], utc=True, errors="coerce"
     ).dt.tz_convert("America/Sao_Paulo")
-    dados_banco["horario_formatado"] = datas.dt.strftime("%d/%m/%Y %H:%M:%S")
+    dados_banco["horario_formatado"] = datas.dt.strftime(
+        "%d/%m/%Y %H:%M:%S"
+    )
     dados_banco["tipo_formatado"] = dados_banco["tipo_epi"].fillna(
         "EPI não identificado"
     ).astype(str)
@@ -248,10 +300,13 @@ def resolver_ocorrencia(ocorrencia_id):
 # =====================================
 
 def mostrar_grafico_horizontal(dados, cores=None):
-    dados = pd.to_numeric(pd.Series(dados), errors="coerce").fillna(0)
+    dados = pd.to_numeric(
+        pd.Series(dados), errors="coerce"
+    ).fillna(0)
     maior = max(float(dados.max()), 1)
     cores = cores or ["#38bdf8"] * len(dados)
     linhas = []
+
     for i, (rotulo, valor) in enumerate(dados.items()):
         percentual = float(valor) / maior * 100
         linhas.append(f"""
@@ -263,14 +318,22 @@ def mostrar_grafico_horizontal(dados, cores=None):
             <div style="width:{percentual:.1f}%;height:8px;background:{cores[i % len(cores)]}"></div>
           </div>
         </div>""")
-    html = '<div style="background:#101e30;border:1px solid #263e59;border-radius:12px;padding:20px 22px 5px;font-family:Arial">' + "".join(linhas) + "</div>"
-    components.html(html, height=max(105, len(dados) * 55 + 35), scrolling=False)
+
+    html = (
+        '<div style="background:#101e30;border:1px solid #263e59;'
+        'border-radius:12px;padding:20px 22px 5px;font-family:Arial">'
+        + "".join(linhas) + "</div>"
+    )
+    components.html(
+        html, height=max(105, len(dados) * 55 + 35), scrolling=False
+    )
 
 
 def mostrar_tabela(dados):
     if dados.empty:
         st.info("Nenhuma ocorrência encontrada.")
         return
+
     linhas = []
     for _, item in dados.iterrows():
         alerta = item["Status"] == "Alerta"
@@ -278,7 +341,10 @@ def mostrar_tabela(dados):
             ("#fda4af", "#401e29", "● Alerta")
             if alerta else ("#6ee7b7", "#103a30", "● Seguro")
         )
-        status_html = f'<span style="background:{fundo};color:{cor};padding:7px 12px;border-radius:20px;font-weight:700">{texto}</span>'
+        status_html = (
+            f'<span style="background:{fundo};color:{cor};padding:7px 12px;'
+            f'border-radius:20px;font-weight:700">{texto}</span>'
+        )
         linhas.append(
             "<tr>"
             f"<td>{escape(str(item['Horário']))}</td>"
@@ -286,6 +352,7 @@ def mostrar_tabela(dados):
             f"<td>{escape(str(item['Ocorrência']))}</td>"
             f"<td>{status_html}</td></tr>"
         )
+
     html = """
     <div style="background:#101e30;border:1px solid #263e59;border-radius:14px;overflow-x:auto">
     <table style="width:100%;min-width:550px;border-collapse:collapse;color:#e5efff;font:13px Arial">
@@ -295,6 +362,7 @@ def mostrar_tabela(dados):
     <th style="padding:16px;text-align:left">OCORRÊNCIA</th>
     <th style="padding:16px;text-align:left">STATUS</th>
     </tr></thead><tbody>""" + "".join(linhas) + "</tbody></table></div>"
+
     components.html(html, height=300, scrolling=True)
 
 
@@ -302,10 +370,15 @@ def mostrar_alertas(dados):
     if dados.empty:
         st.info("Nenhum alerta encontrado com esses filtros.")
         return
+
     for _, item in dados.iterrows():
         gravidade = str(item["Gravidade"])
         status = str(item["Status"])
-        cor = {"Crítica": "#fb7185", "Alta": "#fb923c"}.get(gravidade, "#facc15")
+        cor = {
+            "Crítica": "#fb7185",
+            "Alta": "#fb923c"
+        }.get(gravidade, "#facc15")
+
         st.markdown(f"""
         <div style="background:#17283b;border:1px solid #713b43;border-left:5px solid {cor};border-radius:13px;padding:18px 21px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -335,7 +408,7 @@ with st.sidebar:
         "🟢 Banco de dados conectado" if supabase is not None
         else "🔴 Banco desconectado"
     )
-    st.caption("Versão 0.7.0")
+    st.caption("Versão 0.7.1")
 
 st.markdown("""
 <div class="brand-header">
@@ -343,6 +416,7 @@ st.markdown("""
   <div><div class="brand-name">YourSAFEF</div>
   <div class="brand-subtitle">MONITORAMENTO INTELIGENTE DE EPIs</div></div>
 </div>""", unsafe_allow_html=True)
+
 st.title("Painel de Segurança")
 st.markdown(
     '<p class="muted">Monitoramento inteligente de equipamentos de proteção individual</p>',
@@ -358,7 +432,12 @@ if pagina == "Visão geral":
     total = len(dados)
     pendentes = len(dados[dados["Status"] == "Pendente"])
     resolvidos = len(dados[dados["Status"] == "Resolvido"])
-    criticos = len(dados[(dados["Gravidade"] == "Crítica") & (dados["Status"] == "Pendente")])
+    criticos = len(
+        dados[
+            (dados["Gravidade"] == "Crítica")
+            & (dados["Status"] == "Pendente")
+        ]
+    )
 
     st.markdown("### Indicadores operacionais")
     cols = st.columns(4)
@@ -368,29 +447,56 @@ if pagina == "Visão geral":
         ("RESOLVIDOS", resolvidos, "Ocorrências finalizadas", "#6ee7b7"),
         ("CRÍTICOS", criticos, "Alertas críticos pendentes", "#fdba74")
     ]
+
     for col, (titulo, valor, nota, cor) in zip(cols, indicadores):
         with col:
-            st.markdown(f'<div class="metric-card"><div class="metric-label">{titulo}</div><div class="metric-value" style="color:{cor}">{valor}</div><div class="metric-note">{nota}</div></div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="metric-card"><div class="metric-label">{titulo}</div>'
+                f'<div class="metric-value" style="color:{cor}">{valor}</div>'
+                f'<div class="metric-note">{nota}</div></div>',
+                unsafe_allow_html=True
+            )
 
     st.markdown("### Distribuição de alertas por gravidade")
-    distribuicao = dados["Gravidade"].value_counts().reindex(["Crítica", "Alta", "Média"], fill_value=0)
+    distribuicao = dados["Gravidade"].value_counts().reindex(
+        ["Crítica", "Alta", "Média"], fill_value=0
+    )
     if total:
-        mostrar_grafico_horizontal(distribuicao, ["#fb7185", "#f59e0b", "#38bdf8"])
+        mostrar_grafico_horizontal(
+            distribuicao, ["#fb7185", "#f59e0b", "#38bdf8"]
+        )
     else:
         st.info("Ainda não existem alertas cadastrados.")
 
     st.markdown("---")
     esquerda, direita = st.columns([1.6, 1])
+
     with esquerda:
         st.markdown("### Monitoramento visual")
-        st.markdown('<div class="camera-screen"><div style="font-size:48px">📹</div><h3>ÁREA DE MONITORAMENTO</h3><p class="muted">Acesse a página Monitoramento para iniciar a webcam.</p></div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="camera-screen"><div style="font-size:48px">📹</div>'
+            '<h3>ÁREA DE MONITORAMENTO</h3>'
+            '<p class="muted">Acesse a página Monitoramento para iniciar a webcam.</p></div>',
+            unsafe_allow_html=True
+        )
+
     with direita:
         st.markdown("### Verificação de EPIs")
-        st.markdown('<div class="status-ok">🟢 CAPACETE<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>', unsafe_allow_html=True)
-        st.markdown('<div class="status-alert">🔴 COLETE REFLETIVO<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="status-ok">🟢 CAPACETE'
+            '<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            '<div class="status-alert">🔴 COLETE REFLETIVO'
+            '<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>',
+            unsafe_allow_html=True
+        )
+
     st.markdown("---")
     st.markdown("### Histórico recente de ocorrências")
     mostrar_tabela(ocorrencias.head(4))
+
 
 # =====================================
 # MONITORAMENTO AO VIVO
@@ -407,10 +513,22 @@ elif pagina == "Monitoramento":
     st.warning(
         "A câmera será acessada pelo navegador. Clique em START e permita o uso da câmera."
     )
+
     try:
         with st.spinner("Carregando os modelos de capacete e colete..."):
             modelo_capacete, modelo_colete = carregar_modelos_yolo()
+
         st.success("Modelos YOLO carregados. Aguardando a câmera.")
+
+        # Diagnóstico temporário: exibe os nomes exatos usados no treinamento.
+        with st.expander("Diagnóstico dos modelos — abrir para conferir"):
+            st.write("Classes do modelo de capacete:", modelo_capacete.names)
+            st.write("Classes do modelo de colete:", modelo_colete.names)
+            st.caption(
+                "Confira se o modelo de capacete apresenta helmet/no_helmet "
+                "e se o modelo de colete apresenta vest/no vest."
+            )
+
         webrtc_streamer(
             key="yoursafef-live-camera",
             mode=WebRtcMode.SENDRECV,
@@ -425,16 +543,19 @@ elif pagina == "Monitoramento":
             },
             async_processing=True
         )
+
         st.caption(
             "As caixas e etiquetas são resultados da inferência dos modelos. "
             "Esta versão ainda não grava automaticamente as detecções no Supabase."
         )
+
     except Exception as erro:
         st.error(f"Não foi possível iniciar a câmera/modelos: {erro}")
         st.info(
             "Confira se os Secrets GDRIVE_CAPACETE_ID e GDRIVE_COLETE_ID "
             "contêm os IDs corretos e se os arquivos do Drive permitem acesso por link."
         )
+
 
 # =====================================
 # OCORRÊNCIAS
@@ -446,11 +567,17 @@ elif pagina == "Ocorrências":
         '<p class="section-description">YourSAFEF • Gestão de ocorrências e acompanhamento operacional.</p>',
         unsafe_allow_html=True
     )
+
     dados = st.session_state.alertas
     total = len(dados)
     pendentes = len(dados[dados["Status"] == "Pendente"])
     resolvidos = len(dados[dados["Status"] == "Resolvido"])
-    criticos = len(dados[(dados["Gravidade"] == "Crítica") & (dados["Status"] == "Pendente")])
+    criticos = len(
+        dados[
+            (dados["Gravidade"] == "Crítica")
+            & (dados["Status"] == "Pendente")
+        ]
+    )
 
     cols = st.columns(4)
     for col, titulo, valor, cor in zip(
@@ -460,22 +587,47 @@ elif pagina == "Ocorrências":
         ["#7dd3fc", "#fda4af", "#6ee7b7", "#fdba74"]
     ):
         with col:
-            st.markdown(f'<div class="metric-card"><div class="metric-label">{titulo}</div><div class="metric-value" style="color:{cor}">{valor}</div><div class="metric-note">Dados do Supabase</div></div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="metric-card"><div class="metric-label">{titulo}</div>'
+                f'<div class="metric-value" style="color:{cor}">{valor}</div>'
+                '<div class="metric-note">Dados do Supabase</div></div>',
+                unsafe_allow_html=True
+            )
 
     st.markdown("---")
     st.markdown("### ＋ Registrar novo alerta")
+
     with st.form("form_novo_alerta"):
         c1, c2 = st.columns(2)
+
         with c1:
-            novo_setor = st.selectbox("Setor da ocorrência", ["Setor A", "Setor B", "Setor C", "Setor D"])
-            novo_epi = st.selectbox("Equipamento ausente", ["Capacete", "Colete refletivo", "Capacete e colete"])
+            novo_setor = st.selectbox(
+                "Setor da ocorrência",
+                ["Setor A", "Setor B", "Setor C", "Setor D"]
+            )
+            novo_epi = st.selectbox(
+                "Equipamento ausente",
+                ["Capacete", "Colete refletivo", "Capacete e colete"]
+            )
+
         with c2:
-            nova_gravidade = st.selectbox("Nível de gravidade", ["Média", "Alta", "Crítica"])
-            observacao = st.text_input("Observação (opcional)", placeholder="Ex.: Trabalhador sem capacete")
-        cadastrar = st.form_submit_button("＋ Cadastrar alerta", use_container_width=True)
+            nova_gravidade = st.selectbox(
+                "Nível de gravidade", ["Média", "Alta", "Crítica"]
+            )
+            observacao = st.text_input(
+                "Observação (opcional)",
+                placeholder="Ex.: Trabalhador sem capacete"
+            )
+
+        cadastrar = st.form_submit_button(
+            "＋ Cadastrar alerta", use_container_width=True
+        )
+
         if cadastrar:
             try:
-                registrar_ocorrencia(novo_epi, novo_setor, nova_gravidade, observacao)
+                registrar_ocorrencia(
+                    novo_epi, novo_setor, nova_gravidade, observacao
+                )
                 st.success("Alerta cadastrado com sucesso!")
                 st.rerun()
             except Exception as erro:
@@ -484,18 +636,28 @@ elif pagina == "Ocorrências":
     st.markdown("---")
     st.markdown("### Filtros de alertas")
     f1, f2, f3 = st.columns(3)
+
     with f1:
-        filtro_status = st.selectbox("Status", ["Todos", "Pendente", "Resolvido"])
+        filtro_status = st.selectbox(
+            "Status", ["Todos", "Pendente", "Resolvido"]
+        )
     with f2:
-        filtro_gravidade = st.selectbox("Gravidade", ["Todas", "Crítica", "Alta", "Média"])
+        filtro_gravidade = st.selectbox(
+            "Gravidade", ["Todas", "Crítica", "Alta", "Média"]
+        )
     with f3:
-        filtro_epi = st.selectbox("Equipamento", ["Todos", "Capacete", "Colete refletivo", "Capacete e colete"])
+        filtro_epi = st.selectbox(
+            "Equipamento",
+            ["Todos", "Capacete", "Colete refletivo", "Capacete e colete"]
+        )
 
     filtrados = dados.copy()
     if filtro_status != "Todos":
         filtrados = filtrados[filtrados["Status"] == filtro_status]
     if filtro_gravidade != "Todas":
-        filtrados = filtrados[filtrados["Gravidade"] == filtro_gravidade]
+        filtrados = filtrados[
+            filtrados["Gravidade"] == filtro_gravidade
+        ]
     if filtro_epi != "Todos":
         filtrados = filtrados[filtrados["EPI ausente"] == filtro_epi]
 
@@ -506,12 +668,17 @@ elif pagina == "Ocorrências":
     st.markdown("---")
     st.markdown("### Gerenciar ocorrências")
     pendentes_df = dados[dados["Status"] == "Pendente"]
+
     if not pendentes_df.empty:
         opcoes = {
-            f"Alerta #{item['ID']} — {item['Setor']} — {item['EPI ausente']} — {item['Horário']}": item["ID"]
+            f"Alerta #{item['ID']} — {item['Setor']} — "
+            f"{item['EPI ausente']} — {item['Horário']}": item["ID"]
             for _, item in pendentes_df.iterrows()
         }
-        selecionado = st.selectbox("Selecione um alerta para resolver", list(opcoes.keys()))
+        selecionado = st.selectbox(
+            "Selecione um alerta para resolver", list(opcoes.keys())
+        )
+
         if st.button("✓ Marcar alerta como resolvido"):
             try:
                 resolver_ocorrencia(opcoes[selecionado])
@@ -523,14 +690,25 @@ elif pagina == "Ocorrências":
 
     st.markdown("---")
     st.markdown("### Histórico geral de ocorrências")
-    filtro_historico = st.selectbox("Filtrar histórico", ["Todas", "Alerta", "Seguro"])
+    filtro_historico = st.selectbox(
+        "Filtrar histórico", ["Todas", "Alerta", "Seguro"]
+    )
     historico = ocorrencias.copy()
+
     if filtro_historico != "Todas":
-        historico = historico[historico["Status"] == filtro_historico]
+        historico = historico[
+            historico["Status"] == filtro_historico
+        ]
+
     mostrar_tabela(historico)
     st.markdown("### Distribuição dos registros")
-    distribuicao_status = ocorrencias["Status"].value_counts().reindex(["Alerta", "Seguro"], fill_value=0)
-    mostrar_grafico_horizontal(distribuicao_status, ["#fb7185", "#34d399"])
+    distribuicao_status = ocorrencias["Status"].value_counts().reindex(
+        ["Alerta", "Seguro"], fill_value=0
+    )
+    mostrar_grafico_horizontal(
+        distribuicao_status, ["#fb7185", "#34d399"]
+    )
+
 
 # =====================================
 # SOBRE O PROJETO
@@ -544,19 +722,23 @@ elif pagina == "Sobre o projeto":
       <p style="font-size:16px;color:#e5efff">Sistema inteligente de monitoramento de Equipamentos de Proteção Individual.</p>
       <p style="color:#91a8c3">O projeto utiliza visão computacional e inteligência artificial para auxiliar na identificação do uso de capacetes e coletes refletivos em ambientes industriais.</p>
     </div>""", unsafe_allow_html=True)
+
     a, b = st.columns(2)
     with a:
         st.markdown("""
         <div class="info-card"><h3>🎯 Identificação de EPIs</h3>
         <p style="color:#dce8f7">• Reconhecimento de capacetes<br>• Reconhecimento de coletes refletivos<br>• Identificação de possíveis ausências</p></div>
         """, unsafe_allow_html=True)
+
     with b:
         st.markdown("""
         <div class="info-card"><h3>⚙️ Monitoramento e alertas</h3>
         <p style="color:#dce8f7">• Exibição de informações no painel<br>• Registro de ocorrências<br>• Notificações de segurança</p></div>
         """, unsafe_allow_html=True)
+
     st.markdown("---")
-    st.markdown("**Versão:** 0.7.0")
+    st.markdown("**Versão:** 0.7.1")
+
 
 # =====================================
 # RODAPÉ
@@ -565,5 +747,5 @@ elif pagina == "Sobre o projeto":
 st.markdown("---")
 st.markdown("""
 <div style="text-align:center;color:#647e99;font-size:11px">
-YourSAFEF • Sistema Inteligente de Monitoramento de EPIs • Versão 0.7.0
+YourSAFEF • Sistema Inteligente de Monitoramento de EPIs • Versão 0.7.1
 </div>""", unsafe_allow_html=True)
