@@ -1,4 +1,11 @@
+
 streamlit
 pandas
 plotly
 supabase
+streamlit-webrtc
+av
+opencv-python-headless
+ultralytics
+gdown
+
