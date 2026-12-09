@@ -6,6 +6,5 @@ supabase
 streamlit-webrtc
 av
 opencv-python-headless
-ultralytics
 gdown
-
+ultralytics
