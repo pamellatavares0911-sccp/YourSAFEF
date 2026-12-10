@@ -1,6 +1,8 @@
+
 import os
 import re
 import threading
+import requests
 from datetime import datetime
 from html import escape
 from uuid import uuid4
@@ -16,9 +18,8 @@ from ultralytics import YOLO
 import streamlit.components.v1 as components
 
 # =====================================
-# YOURSAFEF - VERSÃO 0.7.1
-# Webcam ao vivo + detecção YOLO
-# Correção de interpretação das classes
+# YOURSAFEF - VERSÃO 0.7.2
+# Webcam ao vivo + YOLO + Telegram
 # =====================================
 
 st.set_page_config(
@@ -61,6 +62,7 @@ div[data-testid="stForm"] {background:#101e30;border:1px solid #263e59;border-ra
 </style>
 """, unsafe_allow_html=True)
 
+
 # =====================================
 # MODELOS YOLO - GOOGLE DRIVE
 # =====================================
@@ -75,7 +77,9 @@ def carregar_modelos_yolo():
 
     if not os.path.isfile(caminho_capacete):
         resultado = gdown.download(
-            id=id_capacete, output=caminho_capacete, quiet=False
+            id=id_capacete,
+            output=caminho_capacete,
+            quiet=False
         )
         if not resultado or not os.path.isfile(caminho_capacete):
             raise RuntimeError(
@@ -84,7 +88,9 @@ def carregar_modelos_yolo():
 
     if not os.path.isfile(caminho_colete):
         resultado = gdown.download(
-            id=id_colete, output=caminho_colete, quiet=False
+            id=id_colete,
+            output=caminho_colete,
+            quiet=False
         )
         if not resultado or not os.path.isfile(caminho_colete):
             raise RuntimeError(
@@ -95,7 +101,6 @@ def carregar_modelos_yolo():
 
 
 def nome_classe(modelo, classe):
-    """Retorna o nome da classe normalizado, sem alterar seu significado."""
     nomes = modelo.names
     nome = nomes.get(classe, str(classe)) if isinstance(nomes, dict) else nomes[classe]
     nome = str(nome).strip().lower()
@@ -104,11 +109,6 @@ def nome_classe(modelo, classe):
 
 
 def identificar_status(nome, tipo):
-    """
-    Só classifica nomes conhecidos.
-    Classes desconhecidas são ignoradas para evitar tratá-las automaticamente
-    como EPI presente.
-    """
     if tipo == "capacete":
         ausentes = {
             "no helmet", "no capacete", "sem capacete",
@@ -162,11 +162,11 @@ class ProcessadorYourSAFEF:
                     nome = nome_classe(modelo, classe)
                     status = identificar_status(nome, tipo)
 
-                    # Não desenha nem rotula classes desconhecidas.
                     if status is None:
                         continue
 
                     ausente = status == "ausente"
+
                     if tipo == "capacete":
                         texto = "SEM CAPACETE" if ausente else "CAPACETE"
                     else:
@@ -175,9 +175,13 @@ class ProcessadorYourSAFEF:
                     x1, y1, x2, y2 = map(
                         int, caixa.xyxy[0].tolist()
                     )
+
                     cor = (0, 0, 255) if ausente else (60, 200, 120)
 
-                    cv2.rectangle(imagem, (x1, y1), (x2, y2), cor, 2)
+                    cv2.rectangle(
+                        imagem, (x1, y1), (x2, y2), cor, 2
+                    )
+
                     cv2.putText(
                         imagem,
                         f"{texto} {confianca:.0%}",
@@ -190,6 +194,48 @@ class ProcessadorYourSAFEF:
                     )
 
         return av.VideoFrame.from_ndarray(imagem, format="bgr24")
+
+
+# =====================================
+# TELEGRAM - NOTIFICAÇÕES
+# =====================================
+
+def enviar_telegram(mensagem):
+    token = st.secrets["TELEGRAM_BOT_TOKEN"]
+    chat_id = st.secrets["TELEGRAM_CHAT_ID"]
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    resposta = requests.post(
+        url,
+        data={
+            "chat_id": chat_id,
+            "text": mensagem
+        },
+        timeout=15
+    )
+
+    resposta.raise_for_status()
+
+    resultado = resposta.json()
+
+    if not resultado.get("ok"):
+        raise RuntimeError("Telegram não confirmou o envio.")
+
+    return True
+
+
+def criar_mensagem_telegram(tipo_epi, area, gravidade, horario):
+    mensagem = (
+        "🚨 ALERTA DE SEGURANÇA - YOURSAFEF\n\n"
+        f"⚠️ EPI ausente: {tipo_epi}\n"
+        f"📍 Setor: {area}\n"
+        f"🔴 Gravidade: {gravidade}\n"
+        f"🕒 Horário: {horario}\n\n"
+        "Atenção! Verifique a ocorrência registrada."
+    )
+
+    return mensagem
 
 
 # =====================================
@@ -206,20 +252,25 @@ def conectar_supabase():
 
 try:
     supabase = conectar_supabase()
+
     resposta = (
         supabase.table("ocorrencias")
         .select("*")
         .order("data_hora", desc=True)
         .execute()
     )
+
     registros_banco = resposta.data or []
+
 except Exception:
     supabase = None
     registros_banco = []
+
     st.error(
         "Não foi possível conectar ao Supabase. "
         "Confira os Secrets e a tabela ocorrencias."
     )
+
 
 colunas_alertas = [
     "ID", "Horário", "Setor", "EPI ausente",
@@ -228,12 +279,17 @@ colunas_alertas = [
 
 if registros_banco:
     dados_banco = pd.DataFrame(registros_banco)
+
     datas = pd.to_datetime(
-        dados_banco["data_hora"], utc=True, errors="coerce"
+        dados_banco["data_hora"],
+        utc=True,
+        errors="coerce"
     ).dt.tz_convert("America/Sao_Paulo")
+
     dados_banco["horario_formatado"] = datas.dt.strftime(
         "%d/%m/%Y %H:%M:%S"
     )
+
     dados_banco["tipo_formatado"] = dados_banco["tipo_epi"].fillna(
         "EPI não identificado"
     ).astype(str)
@@ -247,8 +303,10 @@ if registros_banco:
         "Status": dados_banco["status"].fillna("Pendente"),
         "Observação": dados_banco["observacao"].fillna("")
     })
+
     alertas["ID"] = pd.to_numeric(
-        alertas["ID"], errors="coerce"
+        alertas["ID"],
+        errors="coerce"
     ).fillna(0).astype(int)
 
     ocorrencias = pd.DataFrame({
@@ -259,21 +317,36 @@ if registros_banco:
             lambda v: "Alerta" if str(v).lower() == "pendente" else "Seguro"
         )
     })
+
 else:
     alertas = pd.DataFrame(columns=colunas_alertas)
+
     ocorrencias = pd.DataFrame(
         columns=["Horário", "Área", "Ocorrência", "Status"]
     )
 
+
 st.session_state.alertas = alertas.copy()
 
 
+# =====================================
+# REGISTRAR OCORRÊNCIA + TELEGRAM
+# =====================================
+
 def registrar_ocorrencia(tipo_epi, area, gravidade, observacao):
+
     if supabase is None:
         raise RuntimeError("O banco de dados não está conectado.")
+
+    agora = datetime.now().astimezone()
+
+    horario = agora.strftime("%d/%m/%Y %H:%M:%S")
+
+    id_evento = f"painel_{uuid4().hex}"
+
     registro = {
         "tipo_epi": tipo_epi,
-        "data_hora": datetime.now().astimezone().isoformat(),
+        "data_hora": agora.isoformat(),
         "area": area,
         "gravidade": gravidade,
         "status": "Pendente",
@@ -282,14 +355,45 @@ def registrar_ocorrencia(tipo_epi, area, gravidade, observacao):
         "instante_video": 0,
         "video": "Registro manual pelo painel",
         "telegram_enviado": False,
-        "id_evento": f"painel_{uuid4().hex}"
+        "id_evento": id_evento
     }
-    supabase.table("ocorrencias").insert(registro).execute()
+
+    # Primeiro salva a ocorrência no Supabase.
+    supabase.table("ocorrencias").insert(
+        registro
+    ).execute()
+
+    # Depois tenta enviar a notificação.
+    mensagem = criar_mensagem_telegram(
+        tipo_epi,
+        area,
+        gravidade,
+        horario
+    )
+
+    try:
+        enviar_telegram(mensagem)
+
+        # Marca como enviado somente após confirmação do Telegram.
+        supabase.table("ocorrencias").update(
+            {"telegram_enviado": True}
+        ).eq(
+            "id_evento", id_evento
+        ).execute()
+
+        return True, "Alerta salvo e enviado pelo Telegram!"
+
+    except Exception as erro:
+        return False, (
+            "Alerta salvo no Supabase, mas o Telegram não conseguiu "
+            f"enviar a mensagem: {erro}"
+        )
 
 
 def resolver_ocorrencia(ocorrencia_id):
     if supabase is None:
         raise RuntimeError("O banco de dados não está conectado.")
+
     supabase.table("ocorrencias").update(
         {"status": "Resolvido"}
     ).eq("id", int(ocorrencia_id)).execute()
@@ -301,14 +405,17 @@ def resolver_ocorrencia(ocorrencia_id):
 
 def mostrar_grafico_horizontal(dados, cores=None):
     dados = pd.to_numeric(
-        pd.Series(dados), errors="coerce"
+        pd.Series(dados),
+        errors="coerce"
     ).fillna(0)
+
     maior = max(float(dados.max()), 1)
     cores = cores or ["#38bdf8"] * len(dados)
     linhas = []
 
     for i, (rotulo, valor) in enumerate(dados.items()):
         percentual = float(valor) / maior * 100
+
         linhas.append(f"""
         <div style="margin-bottom:17px">
           <div style="display:flex;justify-content:space-between;color:#cbd8e8;font-size:12px;margin-bottom:7px">
@@ -324,8 +431,11 @@ def mostrar_grafico_horizontal(dados, cores=None):
         'border-radius:12px;padding:20px 22px 5px;font-family:Arial">'
         + "".join(linhas) + "</div>"
     )
+
     components.html(
-        html, height=max(105, len(dados) * 55 + 35), scrolling=False
+        html,
+        height=max(105, len(dados) * 55 + 35),
+        scrolling=False
     )
 
 
@@ -335,16 +445,20 @@ def mostrar_tabela(dados):
         return
 
     linhas = []
+
     for _, item in dados.iterrows():
         alerta = item["Status"] == "Alerta"
+
         cor, fundo, texto = (
             ("#fda4af", "#401e29", "● Alerta")
             if alerta else ("#6ee7b7", "#103a30", "● Seguro")
         )
+
         status_html = (
             f'<span style="background:{fundo};color:{cor};padding:7px 12px;'
             f'border-radius:20px;font-weight:700">{texto}</span>'
         )
+
         linhas.append(
             "<tr>"
             f"<td>{escape(str(item['Horário']))}</td>"
@@ -374,6 +488,7 @@ def mostrar_alertas(dados):
     for _, item in dados.iterrows():
         gravidade = str(item["Gravidade"])
         status = str(item["Status"])
+
         cor = {
             "Crítica": "#fb7185",
             "Alta": "#fb923c"
@@ -399,16 +514,20 @@ with st.sidebar:
     st.markdown("# 🛡️ YourSAFEF")
     st.caption("SEGURANÇA INTELIGENTE")
     st.markdown("---")
+
     pagina = st.radio(
         "NAVEGAÇÃO",
         ["Visão geral", "Monitoramento", "Ocorrências", "Sobre o projeto"]
     )
+
     st.markdown("---")
+
     st.markdown(
         "🟢 Banco de dados conectado" if supabase is not None
         else "🔴 Banco desconectado"
     )
-    st.caption("Versão 0.7.1")
+
+    st.caption("Versão 0.7.2")
 
 st.markdown("""
 <div class="brand-header">
@@ -418,20 +537,25 @@ st.markdown("""
 </div>""", unsafe_allow_html=True)
 
 st.title("Painel de Segurança")
+
 st.markdown(
     '<p class="muted">Monitoramento inteligente de equipamentos de proteção individual</p>',
     unsafe_allow_html=True
 )
+
 
 # =====================================
 # VISÃO GERAL
 # =====================================
 
 if pagina == "Visão geral":
+
     dados = st.session_state.alertas
+
     total = len(dados)
     pendentes = len(dados[dados["Status"] == "Pendente"])
     resolvidos = len(dados[dados["Status"] == "Resolvido"])
+
     criticos = len(
         dados[
             (dados["Gravidade"] == "Crítica")
@@ -440,7 +564,9 @@ if pagina == "Visão geral":
     )
 
     st.markdown("### Indicadores operacionais")
+
     cols = st.columns(4)
+
     indicadores = [
         ("TOTAL DE ALERTAS", total, "Registros cadastrados", "#7dd3fc"),
         ("PENDENTES", pendentes, "Aguardando resolução", "#fda4af"),
@@ -458,21 +584,27 @@ if pagina == "Visão geral":
             )
 
     st.markdown("### Distribuição de alertas por gravidade")
+
     distribuicao = dados["Gravidade"].value_counts().reindex(
-        ["Crítica", "Alta", "Média"], fill_value=0
+        ["Crítica", "Alta", "Média"],
+        fill_value=0
     )
+
     if total:
         mostrar_grafico_horizontal(
-            distribuicao, ["#fb7185", "#f59e0b", "#38bdf8"]
+            distribuicao,
+            ["#fb7185", "#f59e0b", "#38bdf8"]
         )
     else:
         st.info("Ainda não existem alertas cadastrados.")
 
     st.markdown("---")
+
     esquerda, direita = st.columns([1.6, 1])
 
     with esquerda:
         st.markdown("### Monitoramento visual")
+
         st.markdown(
             '<div class="camera-screen"><div style="font-size:48px">📹</div>'
             '<h3>ÁREA DE MONITORAMENTO</h3>'
@@ -482,11 +614,13 @@ if pagina == "Visão geral":
 
     with direita:
         st.markdown("### Verificação de EPIs")
+
         st.markdown(
             '<div class="status-ok">🟢 CAPACETE'
             '<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>',
             unsafe_allow_html=True
         )
+
         st.markdown(
             '<div class="status-alert">🔴 COLETE REFLETIVO'
             '<p style="font-size:12px;font-weight:400">Exemplo demonstrativo</p></div>',
@@ -495,6 +629,7 @@ if pagina == "Visão geral":
 
     st.markdown("---")
     st.markdown("### Histórico recente de ocorrências")
+
     mostrar_tabela(ocorrencias.head(4))
 
 
@@ -503,7 +638,9 @@ if pagina == "Visão geral":
 # =====================================
 
 elif pagina == "Monitoramento":
+
     st.markdown("### Central de monitoramento")
+
     st.markdown("""
     <div class="camera-screen">
       <h3>📹 MONITORAMENTO INDUSTRIAL</h3>
@@ -520,10 +657,10 @@ elif pagina == "Monitoramento":
 
         st.success("Modelos YOLO carregados. Aguardando a câmera.")
 
-        # Diagnóstico temporário: exibe os nomes exatos usados no treinamento.
         with st.expander("Diagnóstico dos modelos — abrir para conferir"):
             st.write("Classes do modelo de capacete:", modelo_capacete.names)
             st.write("Classes do modelo de colete:", modelo_colete.names)
+
             st.caption(
                 "Confira se o modelo de capacete apresenta helmet/no_helmet "
                 "e se o modelo de colete apresenta vest/no vest."
@@ -533,9 +670,13 @@ elif pagina == "Monitoramento":
             key="yoursafef-live-camera",
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=lambda: ProcessadorYourSAFEF(
-                modelo_capacete, modelo_colete
+                modelo_capacete,
+                modelo_colete
             ),
-            media_stream_constraints={"video": True, "audio": False},
+            media_stream_constraints={
+                "video": True,
+                "audio": False
+            },
             rtc_configuration={
                 "iceServers": [
                     {"urls": ["stun:stun.l.google.com:19302"]}
@@ -551,6 +692,7 @@ elif pagina == "Monitoramento":
 
     except Exception as erro:
         st.error(f"Não foi possível iniciar a câmera/modelos: {erro}")
+
         st.info(
             "Confira se os Secrets GDRIVE_CAPACETE_ID e GDRIVE_COLETE_ID "
             "contêm os IDs corretos e se os arquivos do Drive permitem acesso por link."
@@ -562,16 +704,20 @@ elif pagina == "Monitoramento":
 # =====================================
 
 elif pagina == "Ocorrências":
+
     st.markdown("### MONITOR DE SEGURANÇA")
+
     st.markdown(
         '<p class="section-description">YourSAFEF • Gestão de ocorrências e acompanhamento operacional.</p>',
         unsafe_allow_html=True
     )
 
     dados = st.session_state.alertas
+
     total = len(dados)
     pendentes = len(dados[dados["Status"] == "Pendente"])
     resolvidos = len(dados[dados["Status"] == "Resolvido"])
+
     criticos = len(
         dados[
             (dados["Gravidade"] == "Crítica")
@@ -580,6 +726,7 @@ elif pagina == "Ocorrências":
     )
 
     cols = st.columns(4)
+
     for col, titulo, valor, cor in zip(
         cols,
         ["TOTAL DE ALERTAS", "PENDENTES", "RESOLVIDOS", "CRÍTICOS"],
@@ -598,6 +745,7 @@ elif pagina == "Ocorrências":
     st.markdown("### ＋ Registrar novo alerta")
 
     with st.form("form_novo_alerta"):
+
         c1, c2 = st.columns(2)
 
         with c1:
@@ -605,6 +753,7 @@ elif pagina == "Ocorrências":
                 "Setor da ocorrência",
                 ["Setor A", "Setor B", "Setor C", "Setor D"]
             )
+
             novo_epi = st.selectbox(
                 "Equipamento ausente",
                 ["Capacete", "Colete refletivo", "Capacete e colete"]
@@ -612,39 +761,58 @@ elif pagina == "Ocorrências":
 
         with c2:
             nova_gravidade = st.selectbox(
-                "Nível de gravidade", ["Média", "Alta", "Crítica"]
+                "Nível de gravidade",
+                ["Média", "Alta", "Crítica"]
             )
+
             observacao = st.text_input(
                 "Observação (opcional)",
                 placeholder="Ex.: Trabalhador sem capacete"
             )
 
         cadastrar = st.form_submit_button(
-            "＋ Cadastrar alerta", use_container_width=True
+            "＋ Cadastrar alerta",
+            use_container_width=True
         )
 
         if cadastrar:
             try:
-                registrar_ocorrencia(
-                    novo_epi, novo_setor, nova_gravidade, observacao
+                telegram_ok, mensagem_resultado = registrar_ocorrencia(
+                    novo_epi,
+                    novo_setor,
+                    nova_gravidade,
+                    observacao
                 )
-                st.success("Alerta cadastrado com sucesso!")
+
+                if telegram_ok:
+                    st.success(mensagem_resultado)
+                else:
+                    st.warning(mensagem_resultado)
+
                 st.rerun()
+
             except Exception as erro:
-                st.error(f"Não foi possível salvar a ocorrência: {erro}")
+                st.error(
+                    f"Não foi possível salvar a ocorrência: {erro}"
+                )
 
     st.markdown("---")
     st.markdown("### Filtros de alertas")
+
     f1, f2, f3 = st.columns(3)
 
     with f1:
         filtro_status = st.selectbox(
-            "Status", ["Todos", "Pendente", "Resolvido"]
+            "Status",
+            ["Todos", "Pendente", "Resolvido"]
         )
+
     with f2:
         filtro_gravidade = st.selectbox(
-            "Gravidade", ["Todas", "Crítica", "Alta", "Média"]
+            "Gravidade",
+            ["Todas", "Crítica", "Alta", "Média"]
         )
+
     with f3:
         filtro_epi = st.selectbox(
             "Equipamento",
@@ -652,47 +820,69 @@ elif pagina == "Ocorrências":
         )
 
     filtrados = dados.copy()
+
     if filtro_status != "Todos":
-        filtrados = filtrados[filtrados["Status"] == filtro_status]
+        filtrados = filtrados[
+            filtrados["Status"] == filtro_status
+        ]
+
     if filtro_gravidade != "Todas":
         filtrados = filtrados[
             filtrados["Gravidade"] == filtro_gravidade
         ]
+
     if filtro_epi != "Todos":
-        filtrados = filtrados[filtrados["EPI ausente"] == filtro_epi]
+        filtrados = filtrados[
+            filtrados["EPI ausente"] == filtro_epi
+        ]
 
     st.markdown("### OCORRÊNCIAS RECENTES")
-    st.caption(f"Exibindo {len(filtrados)} de {total} alerta(s).")
+
+    st.caption(
+        f"Exibindo {len(filtrados)} de {total} alerta(s)."
+    )
+
     mostrar_alertas(filtrados)
 
     st.markdown("---")
     st.markdown("### Gerenciar ocorrências")
+
     pendentes_df = dados[dados["Status"] == "Pendente"]
 
     if not pendentes_df.empty:
+
         opcoes = {
             f"Alerta #{item['ID']} — {item['Setor']} — "
             f"{item['EPI ausente']} — {item['Horário']}": item["ID"]
             for _, item in pendentes_df.iterrows()
         }
+
         selecionado = st.selectbox(
-            "Selecione um alerta para resolver", list(opcoes.keys())
+            "Selecione um alerta para resolver",
+            list(opcoes.keys())
         )
 
         if st.button("✓ Marcar alerta como resolvido"):
             try:
                 resolver_ocorrencia(opcoes[selecionado])
                 st.rerun()
+
             except Exception as erro:
-                st.error(f"Não foi possível atualizar a ocorrência: {erro}")
+                st.error(
+                    f"Não foi possível atualizar a ocorrência: {erro}"
+                )
+
     else:
         st.success("Todos os alertas foram resolvidos!")
 
     st.markdown("---")
     st.markdown("### Histórico geral de ocorrências")
+
     filtro_historico = st.selectbox(
-        "Filtrar histórico", ["Todas", "Alerta", "Seguro"]
+        "Filtrar histórico",
+        ["Todas", "Alerta", "Seguro"]
     )
+
     historico = ocorrencias.copy()
 
     if filtro_historico != "Todas":
@@ -701,12 +891,17 @@ elif pagina == "Ocorrências":
         ]
 
     mostrar_tabela(historico)
+
     st.markdown("### Distribuição dos registros")
+
     distribuicao_status = ocorrencias["Status"].value_counts().reindex(
-        ["Alerta", "Seguro"], fill_value=0
+        ["Alerta", "Seguro"],
+        fill_value=0
     )
+
     mostrar_grafico_horizontal(
-        distribuicao_status, ["#fb7185", "#34d399"]
+        distribuicao_status,
+        ["#fb7185", "#34d399"]
     )
 
 
@@ -715,7 +910,9 @@ elif pagina == "Ocorrências":
 # =====================================
 
 elif pagina == "Sobre o projeto":
+
     st.markdown("### Sobre o YourSAFEF")
+
     st.markdown("""
     <div class="info-card">
       <h3>🛡️ YourSAFEF</h3>
@@ -724,6 +921,7 @@ elif pagina == "Sobre o projeto":
     </div>""", unsafe_allow_html=True)
 
     a, b = st.columns(2)
+
     with a:
         st.markdown("""
         <div class="info-card"><h3>🎯 Identificação de EPIs</h3>
@@ -733,11 +931,11 @@ elif pagina == "Sobre o projeto":
     with b:
         st.markdown("""
         <div class="info-card"><h3>⚙️ Monitoramento e alertas</h3>
-        <p style="color:#dce8f7">• Exibição de informações no painel<br>• Registro de ocorrências<br>• Notificações de segurança</p></div>
+        <p style="color:#dce8f7">• Exibição de informações no painel<br>• Registro de ocorrências<br>• Notificações de segurança pelo Telegram</p></div>
         """, unsafe_allow_html=True)
 
     st.markdown("---")
-    st.markdown("**Versão:** 0.7.1")
+    st.markdown("**Versão:** 0.7.2")
 
 
 # =====================================
@@ -745,7 +943,8 @@ elif pagina == "Sobre o projeto":
 # =====================================
 
 st.markdown("---")
+
 st.markdown("""
 <div style="text-align:center;color:#647e99;font-size:11px">
-YourSAFEF • Sistema Inteligente de Monitoramento de EPIs • Versão 0.7.1
+YourSAFEF • Sistema Inteligente de Monitoramento de EPIs • Versão 0.7.2
 </div>""", unsafe_allow_html=True)
